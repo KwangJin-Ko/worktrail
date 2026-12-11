@@ -452,6 +452,26 @@
     }
   }
 
+  /** A heading of the open document becomes a document below it; true when the heading may link to it. */
+  async function createSubpage(heading: string): Promise<boolean> {
+    const parent = current;
+    const title = heading.normalize('NFC').trim();
+    if (!parent || !title) return false;
+    if (pages?.some((p) => p.title === title)) {
+      toast(tr('‘{title}’ 문서가 이미 있어서 그 문서로 연결했습니다.', { title }));
+      return true;
+    }
+    try {
+      replacePage(await api.createItem({ kind: 'page', title, body_md: '', parent_id: parent.id }));
+      setExpanded(new Set([...expanded, parent.id]));
+      toast(tr('하위 문서 ‘{title}’ 을(를) 만들었습니다.', { title }));
+      return true;
+    } catch (e) {
+      toastError(e, tr('문서를 만들지 못했습니다.'));
+      return false;
+    }
+  }
+
   function startRename(page: ItemLite): void {
     renamingId = page.id;
     renameText = page.title;
@@ -924,6 +944,7 @@
             onsave={() => save()}
             {knownTitles}
             foldKey={current.id}
+            onsubpage={createSubpage}
             storageKey="worktrail.editor.page"
             ariaLabel={tr('문서 본문')}
             placeholder={tr('내용을 쓰세요. # 제목, - 목록, [ ] 할 일, ``` 코드처럼 입력하면 바로 서식이 됩니다. [[다른 문서 제목]] 으로 문서를 연결합니다.')}

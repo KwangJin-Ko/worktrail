@@ -675,10 +675,120 @@ kbd {
   padding: 0;
   background: none;
 }
+/* Colors of code (classes of highlight.js), from the theme's own colors. */
+.md pre .hljs-comment,
+.md pre .hljs-quote {
+  color: var(--text-3);
+  font-style: italic;
+}
+.md pre .hljs-keyword,
+.md pre .hljs-selector-tag,
+.md pre .hljs-name,
+.md pre .hljs-doctag,
+.md pre .hljs-meta .hljs-keyword {
+  color: var(--accent);
+  font-weight: 600;
+}
+.md pre .hljs-string,
+.md pre .hljs-regexp,
+.md pre .hljs-symbol,
+.md pre .hljs-addition {
+  color: var(--ok);
+}
+.md pre .hljs-number,
+.md pre .hljs-literal,
+.md pre .hljs-attr,
+.md pre .hljs-attribute,
+.md pre .hljs-variable,
+.md pre .hljs-template-variable {
+  color: var(--actual);
+}
+.md pre .hljs-title,
+.md pre .hljs-section,
+.md pre .hljs-selector-id,
+.md pre .hljs-selector-class,
+.md pre .hljs-deletion {
+  color: var(--fail);
+}
+.md pre .hljs-built_in,
+.md pre .hljs-type,
+.md pre .hljs-params,
+.md pre .hljs-meta,
+.md pre .hljs-selector-pseudo,
+.md pre .hljs-selector-attr {
+  color: var(--warn);
+}
+.md pre .hljs-params {
+  color: inherit;
+}
 .md blockquote {
-  padding: 2px 12px;
-  border-left: 3px solid var(--border-strong);
+  /* Set on every quote, so a quote inside a quote of a kind is plain again. */
+  --q: var(--border-strong);
+  --q-mark: var(--text-3);
+  --q-soft: transparent;
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2.5 12V8.5A4.5 4.5 0 0 1 7 4v2a2.5 2.5 0 0 0-2.3 2H7v4zM9 12V8.5A4.5 4.5 0 0 1 13.500 4v2a2.5 2.5 0 0 0-2.3 2h2.3v4z'/%3E%3C/svg%3E");
+  position: relative;
+  padding: 6px 12px 6px 36px;
+  border-left: 3px solid var(--q);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  background: var(--q-soft);
   color: var(--text-2);
+}
+.md blockquote::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  top: 8px;
+  width: 17px;
+  height: 17px;
+  background: var(--q-mark);
+  -webkit-mask: var(--q-icon) center / contain no-repeat;
+  mask: var(--q-icon) center / contain no-repeat;
+}
+.md blockquote > :last-child {
+  margin-bottom: 0;
+}
+/* Quotes of a kind: notice, caution, warning (first line "[!NOTE]" and so on in the Markdown). */
+.md blockquote[data-kind] {
+  color: var(--text);
+}
+.md blockquote[data-kind="note"] {
+  --q: var(--accent);
+  --q-mark: var(--accent);
+  --q-soft: var(--accent-soft);
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.2'/%3E%3Cpath d='M8 7.4v3.6M8 4.9v.2'/%3E%3C/svg%3E");
+}
+.md blockquote[data-kind="caution"] {
+  --q: var(--warn);
+  --q-mark: var(--warn);
+  --q-soft: var(--warn-soft);
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2.2 14.3 13.300H1.7zM8 6.600v3.200M8 11.400v.2'/%3E%3C/svg%3E");
+}
+.md blockquote[data-kind="warning"] {
+  --q: var(--fail);
+  --q-mark: var(--fail);
+  --q-soft: var(--fail-soft);
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.400 1.800h5.200l3.600 3.600v5.200l-3.600 3.600H5.400l-3.600-3.600V5.400zM8 4.800v3.800M8 11v.2'/%3E%3C/svg%3E");
+}
+/* A message brought in from Slack or a mail: a card, its first line (who and when) in bold. */
+.md blockquote[data-kind="slack"],
+.md blockquote[data-kind="mail"] {
+  --q: var(--border-strong);
+  --q-mark: var(--text-2);
+  --q-soft: var(--surface-2);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--q);
+}
+/* In a chat each paragraph is one message and starts with its sender; a mail has one such line. */
+.md blockquote[data-kind="slack"] > p::first-line,
+.md blockquote[data-kind="mail"] > p:first-of-type::first-line {
+  font-weight: 700;
+}
+.md blockquote[data-kind="slack"] {
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3h11v8H7l-3 2.500V11H2.500zM5.300 6h5.400M5.300 8.200h3.400'/%3E%3C/svg%3E");
+}
+.md blockquote[data-kind="mail"] {
+  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.500h12v9H2zM2.300 4l5.700 4.600L13.700 4'/%3E%3C/svg%3E");
 }
 .md hr {
   margin: 14px 0;

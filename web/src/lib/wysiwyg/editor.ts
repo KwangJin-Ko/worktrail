@@ -27,6 +27,10 @@ import { findWrapping } from '@milkdown/kit/prose/transform';
 import { Decoration, DecorationSet, type EditorView } from '@milkdown/kit/prose/view';
 import { $inputRule, $prose, replaceAll } from '@milkdown/kit/utils';
 import { parseWiki, wikiLink, wikiLinkSchema } from './wikilink';
+import { subpagePlugin } from './subpage';
+import { quoteKinds, setQuoteKind } from './quote';
+import { codeColorsPlugin } from './code-colors';
+import { quoteKind } from '../quote-kinds';
 import { markdownOfPaste } from './paste-markdown';
 import { createSuggest, type LinkSource } from './suggest';
 import { isRecordCode, scrollToHeading, wikiParts } from '../heading-links';
@@ -83,6 +87,11 @@ export interface WysiwygOptions {
   foldKey?: string;
   /** The owner's own icons: the list for ":", and registering a new one (null = given up). */
   icons?: { list(): Promise<{ name: string; url: string }[]>; add(): Promise<{ name: string; url: string } | null> } | null;
+  /**
+   * Make a document below this one with the given title (a heading's text); true when the
+   * heading may become the link to it. Without it headings offer no such button.
+   */
+  onSubpage?: (title: string) => Promise<boolean>;
   /** Store a file and say where it is. Without it files cannot be put into the text. */
   onUpload?: (file: File) => Promise<{ url: string; name: string }>;
 }
@@ -373,6 +382,14 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
         case 'quote':
           commands.call(wrapInBlockquoteCommand.key);
           break;
+        case 'quote-note':
+        case 'quote-caution':
+        case 'quote-warning':
+        case 'quote-slack':
+        case 'quote-mail':
+          commands.call(wrapInBlockquoteCommand.key);
+          setQuoteKind(view, quoteKind(id.slice(6)));
+          break;
         case 'code':
           commands.call(createCodeBlockCommand.key);
           break;
@@ -588,12 +605,21 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
     .use(emptyParagraphSafe)
     .use(taskCheckboxPlugin)
     .use(wikiLink)
+    .use(quoteKinds)
     .use(taskListInputRule)
     .use(safeImage)
     .use(decoratedLink)
     .use(history)
     .use(filesPlugin)
     .use($prose(() => foldPlugin(options.foldKey)))
+    .use($prose(() => codeColorsPlugin()))
+    .use(
+      $prose((ctx) =>
+        options.onSubpage
+          ? subpagePlugin(options.onSubpage, (title) => wikiLinkSchema.type(ctx).create({ raw: title }))
+          : new Plugin({ key: new PluginKey('ws-subpage-off') }),
+      ),
+    )
     .use(markdownPaste)
     .use(clipboard)
     .use(gapCursorPlugin)

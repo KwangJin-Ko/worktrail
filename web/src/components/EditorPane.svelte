@@ -23,6 +23,7 @@
     knownTitles?: Set<string> | null;
     ariaLabel?: string;
     foldKey?: string;
+    onsubpage?: (title: string) => Promise<boolean>;
   };
   type WysiwygExports = { flush: () => void };
 
@@ -36,6 +37,7 @@
     onblur,
     knownTitles = null,
     foldKey = undefined,
+    onsubpage = undefined,
     storageKey = 'worktrail.editor',
     ariaLabel = tr('본문'),
     bare = false,
@@ -53,6 +55,8 @@
     /** The preview toggle of the source modes is remembered per editor kind. */
     /** Folds of headings and code blocks are remembered under this name. */
     foldKey?: string;
+    /** A heading can be made a document below this one; without it the editor offers no such button. */
+    onsubpage?: (title: string) => Promise<boolean>;
     storageKey?: string;
     ariaLabel?: string;
     /** No bar and no fixed height: a small field that grows with its text (the day note). */
@@ -184,6 +188,7 @@
             {oncancel}
             {knownTitles}
           {foldKey}
+            {onsubpage}
             {ariaLabel}
             onfail={() => (wysiwygFailed = true)}
           />

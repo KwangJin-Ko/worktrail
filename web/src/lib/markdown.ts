@@ -4,8 +4,17 @@ import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { wikiHref, wikiParts } from './heading-links';
 import { linkDecor, shortLinkText } from './file-links';
+import { splitQuoteMarker } from './quote-kinds';
+import { highlightHtml } from './code-highlight';
 
-const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false });
+const md = new MarkdownIt({
+  html: false,
+  linkify: true,
+  breaks: true,
+  typographer: false,
+  // Colored words for the languages lib/code-highlight.ts knows; '' leaves the block to markdown-it.
+  highlight: (code, lang) => highlightHtml(code, lang) ?? '',
+});
 
 /** [[Title]] and [[Title|label]] become links to /pages?title=Title (resolved by the pages view). */
 md.inline.ruler.before('link', 'wikilink', (state, silent) => {
@@ -48,6 +57,21 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
   const label = md.utils.escapeHtml(tr('이미지: {name}', { name: alt || src }));
   return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="${md.utils.escapeHtml(tr('외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.'))}">${label}</a>`;
 };
+
+// A quote whose first line is "[!NOTE]", "[!CAUTION]", "[!WARNING]", "[!SLACK]" or "[!MAIL]" is a quote of that kind:
+// the line is taken away and the quote is marked (drawn with its icon and color by the style sheet).
+md.core.ruler.after('block', 'quote_kinds', (state) => {
+  const tokens = state.tokens;
+  for (let i = 0; i + 2 < tokens.length; i++) {
+    if (tokens[i].type !== 'blockquote_open' || tokens[i + 1].type !== 'paragraph_open' || tokens[i + 2].type !== 'inline') continue;
+    const found = splitQuoteMarker(tokens[i + 2].content);
+    if (!found) continue;
+    tokens[i].attrSet('data-kind', found.kind);
+    if (found.rest) tokens[i + 2].content = found.rest;
+    // Nothing but the marker in that paragraph: paragraph_open, inline, paragraph_close go.
+    else tokens.splice(i + 1, 3);
+  }
+});
 
 // GitHub-style task items: "- [ ] 할 일" / "- [x] 한 일" get a (read-only) box instead of the brackets.
 md.core.ruler.after('inline', 'task_items', (state) => {

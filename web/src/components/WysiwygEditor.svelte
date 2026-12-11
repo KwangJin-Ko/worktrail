@@ -88,6 +88,7 @@
     knownTitles = null,
     ariaLabel = tr('본문'),
     foldKey = undefined,
+    onsubpage = undefined,
   }: {
     value: string;
     onchange: (value: string) => void;
@@ -100,6 +101,8 @@
     knownTitles?: Set<string> | null;
     ariaLabel?: string;
     foldKey?: string;
+    /** Make a document below this one out of a heading (see WysiwygOptions.onSubpage). */
+    onsubpage?: (title: string) => Promise<boolean>;
   } = $props();
 
   let host: HTMLDivElement;
@@ -119,6 +122,7 @@
       onUpload,
       icons,
       foldKey,
+      onSubpage: onsubpage ? (title) => onsubpage(title) : undefined,
       onChange: (markdown) => {
         lastEmitted = markdown;
         onchange(markdown);
