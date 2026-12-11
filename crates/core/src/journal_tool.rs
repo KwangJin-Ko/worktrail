@@ -25,6 +25,20 @@ pub fn full_tool_name() -> String {
     format!("mcp__plugin_{PLUGIN_NAME}_{MCP_SERVER_NAME}__{MCP_TOOL_NAME}")
 }
 
+/// Name of the MCP server entry that `scripts/setup-remote.sh` writes on a computer the
+/// plugin's settings do not reach (a machine opened over SSH): the tool is then
+/// `mcp__<server>__<tool>`.
+pub const DIRECT_SERVER_NAME: &str = "worktrail";
+
+/// The tool as a hint names it: under either name, since the session may have the plugin's
+/// server or the directly registered one.
+pub fn tool_names_for_hint() -> String {
+    format!(
+        "`{MCP_TOOL_NAME}` 도구(플러그인의 연결이면 `{}`, 직접 등록한 연결이면 `mcp__{DIRECT_SERVER_NAME}__{MCP_TOOL_NAME}`)",
+        full_tool_name()
+    )
+}
+
 /// MCP protocol revisions with an `initialize` handshake that both servers can speak,
 /// newest first. The tool surface used here (`tools/list`, `tools/call` with text content)
 /// is the same in all of them.
@@ -61,7 +75,7 @@ pub fn quoted_examples() -> String {
 /// `stop_hook_asks`: the native client's opt-in `narrative.mode = auto`, where the Stop
 /// hook also asks for a write-up. The server route never asks, so it passes `false`.
 pub fn session_hint(stop_hook_asks: bool, session_id: &str) -> String {
-    let tool = full_tool_name();
+    let tool = tool_names_for_hint();
     let examples = quoted_examples();
     let when = if stop_hook_asks {
         format!(
@@ -77,7 +91,7 @@ pub fn session_hint(stop_hook_asks: bool, session_id: &str) -> String {
     format!(
         "worktrail 업무일지: 이 프로젝트의 Claude Code 세션은 {PLUGIN_NAME} 플러그인이 업무일지로 기록합니다. \
          프롬프트, 수정한 파일, 실행한 명령, 테스트 결과, 커밋 같은 사실은 훅이 자동으로 남기므로 따로 할 일이 없습니다. \
-         작업 서술(요약, 한 일, 최종 선택과 이유, 테스트, 남은 일)은 `{tool}` 도구로 기록합니다. {when} \
+         작업 서술(요약, 한 일, 최종 선택과 이유, 테스트, 남은 일)은 {tool}로 기록합니다. {when} \
          호출할 때는 마지막 한 단계가 아니라 이 세션에서 지금까지 한 작업 전체를 한국어로 정리합니다: \
          summary(한 문장), done(의미 있는 결과 단위), decisions(최종 선택과 이유), tests_note(테스트 결과), remaining(남은 일). \
          session_id 인자에는 \"{session_id}\"를 넣습니다."
@@ -215,6 +229,7 @@ mod tests {
         assert_eq!(out.as_object().unwrap().len(), 1, "nothing but the context");
         let text = out["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
         assert!(text.contains("mcp__plugin_worktrail-journal_journal__journal_note"));
+        assert!(text.contains("mcp__worktrail__journal_note"), "the directly registered server too");
         assert!(text.contains("\"sess-1\""));
         for phrase in REQUEST_EXAMPLES {
             assert!(text.contains(phrase), "{phrase}");

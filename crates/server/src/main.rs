@@ -153,6 +153,14 @@ enum TokenCommand {
         #[arg(long)]
         name: String,
     },
+    /// 토큰 목록을 보여 준다 (번호, 이름, 만든 때, 마지막으로 쓴 때; 값은 보여 주지 않는다)
+    List,
+    /// 토큰을 지운다. 그 토큰을 쓰던 곳은 더는 접속하지 못한다
+    Remove {
+        /// `token list` 가 보여 주는 번호
+        #[arg(long)]
+        id: i64,
+    },
 }
 
 fn read_password() -> Result<String, String> {
@@ -202,6 +210,23 @@ async fn run(cli: Cli) -> Result<(), String> {
             eprintln!("토큰 '{}' 을(를) 만들었습니다. 다시 볼 수 없으니 지금 복사해 두세요:", name.trim());
             println!("{token}");
         }
+        Command::Token {
+            command: TokenCommand::List,
+        } => {
+            let tokens = auth::list_tokens(&db).await.map_err(|e| e.to_string())?;
+            if tokens.is_empty() {
+                println!("토큰이 없습니다. 만들려면: worktrail token new --name <이름>");
+            }
+            for (id, name, created, used) in tokens {
+                println!("{id:>3}  {name}  (만든 때 {created}, 마지막 사용 {})", used.as_deref().unwrap_or("없음"));
+            }
+        }
+        Command::Token {
+            command: TokenCommand::Remove { id },
+        } => match auth::remove_token(&db, id).await.map_err(|e| e.to_string())? {
+            Some(name) => println!("토큰 {id} ('{name}') 을(를) 지웠습니다."),
+            None => return Err(format!("번호 {id} 인 토큰이 없습니다. 번호는 worktrail token list 로 봅니다.")),
+        },
         Command::SeedDemo => {
             let report = demo_data::seed_demo(&db, &cfg).await.map_err(|e| format!("{e:?}"))?;
             println!(

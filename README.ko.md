@@ -176,6 +176,29 @@ scripts/package-app-plugin.sh        # dist/worktrail-journal.zip
 
 Claude 앱의 **Customize > Plugins > Upload plugin** 에 zip을 올리고, 플러그인 설정에 서버 주소와 토큰을 넣습니다.
 
+### SSH로 여는 원격 PC에서 (플러그인 없이)
+
+Claude 앱에서 다른 PC를 SSH로 열어 쓰는 세션은 그 PC에서 실행됩니다. 앱의 플러그인 설정에 넣은 서버 주소와 토큰은
+앱이 깔린 컴퓨터에만 저장되고 SSH, WSL, 클라우드 세션에는 전달되지 않습니다. 그래서 그런 세션에서는 플러그인의
+`journal` 연결이 토큰 없이 접속해 "로그인 필요"로 표시되고(이 서버에는 로그인이 없으니 그 버튼은 쓰지 않습니다),
+자동 기록도 되지 않습니다.
+
+그 PC에서 아래를 한 번 실행하면 플러그인 없이 같은 일을 합니다. 토큰은 PC마다 하나씩 만들어 씁니다.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KwangJin-Ko/worktrail/main/scripts/setup-remote.sh | bash -s -- http://192.0.2.10:8787
+```
+
+토큰을 묻습니다(입력해도 보이지 않습니다). 스크립트는 서버와 토큰을 먼저 확인한 뒤, 그 PC의 Claude Code 설정에
+업무일지 도구(MCP 서버 `worktrail`)와 작업을 기록하는 훅을 넣습니다. 고치는 파일은 `~/.claude.json` 과
+`~/.claude/settings.json` 이고, 고치기 전의 파일을 `<이름>.before-worktrail` 로 남깁니다. 새로 여는 세션부터 적용됩니다.
+
+- 터미널 입력이 없는 곳에서는 `--token-file 파일` 이나 `WORKTRAIL_TOKEN` 변수로 토큰을 줍니다.
+- `--no-hooks`: 도구만 넣고 자동 기록은 하지 않습니다.
+- `--remove`: 넣은 것을 모두 지웁니다.
+- 플러그인이 제대로 동작하는 PC(앱이나 터미널의 Claude Code를 그 PC에서 직접 쓰는 경우)에서는 실행하지 않습니다.
+  같은 작업이 두 번 기록됩니다.
+
 ### 등록한 뒤
 
 **새 세션을 엽니다.** 훅은 세션을 시작할 때 읽히므로 이미 열려 있던 세션은 기록되지 않습니다.
@@ -237,6 +260,7 @@ scripts/build-windows-app.sh --publish "바뀐 점"     # Linux에서 교차 빌
 | `serve` | 서버 실행 |
 | `set-password [--username 이름]` | 비밀번호 정하기 (기존 로그인은 모두 풀립니다) |
 | `token new --name 이름` | API 토큰 만들기 |
+| `token list`, `token remove --id 번호` | 토큰 목록 보기, 토큰 지우기 |
 | `capture list / set / policy` | 어떤 프로젝트를 기록할지 |
 | `seed-demo`, `clear-demo` | 샘플 데이터 넣기, 지우기 |
 | `reindex` | 검색 색인과 일지를 다시 만들기 (직접 쓴 글은 그대로) |

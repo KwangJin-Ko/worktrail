@@ -267,8 +267,8 @@ fn not_recording_hint(decision: Decision, project: &str, session_id: &str) -> St
         Decision::Paused | Decision::Record => "작업 기록을 잠시 멈췄습니다",
     };
     format!(
-        "worktrail 업무일지: 이 프로젝트({project})는 {why} (세션 ID: {session_id}). 이 세션에서는 `{tool}` 도구를 호출하지 마세요.",
-        tool = journal_tool::full_tool_name()
+        "worktrail 업무일지: 이 프로젝트({project})는 {why} (세션 ID: {session_id}). 이 세션에서는 {tool}를 호출하지 마세요.",
+        tool = journal_tool::tool_names_for_hint()
     )
 }
 

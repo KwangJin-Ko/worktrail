@@ -195,6 +195,9 @@ $env:WORKTRAIL_TOKEN = Read-Host "token"
 
 ## 되지 않는 것
 
+- **SSH 나 WSL 로 여는 세션**: 플러그인 설정에 넣은 서버 주소와 토큰이 그 세션에는 전달되지 않습니다. 그 PC 에서
+  `scripts/setup-remote.sh` 를 한 번 실행해 연결과 훅을 직접 넣습니다(저장소 README 의 "SSH로 여는 원격 PC에서").
+
 - **클라우드에서 도는 세션(웹의 Claude Code, 원격 세션)과 claude.ai 채팅**: Anthropic 쪽 서버에서 실행되므로
   사설 네트워크 안의 주소에는 닿지 못합니다. 서버가 인터넷에서 닿는 주소가 아니면 이 플러그인은
   **내 PC 에서 실행되는 세션**만 기록합니다.

@@ -121,6 +121,17 @@ pub async fn create_token(db: &Db, name: &str) -> Result<String, sqlx::Error> {
     Ok(token)
 }
 
+/// The API tokens as the owner may see them: number, name, when made, when last used.
+pub async fn list_tokens(db: &Db) -> Result<Vec<(i64, String, String, Option<String>)>, sqlx::Error> {
+    sqlx::query_as("SELECT id, name, created_at, last_used_at FROM api_token ORDER BY id").fetch_all(&db.w).await
+}
+
+/// Removes a token by its number; the name it had, or `None` when there is no such token.
+pub async fn remove_token(db: &Db, id: i64) -> Result<Option<String>, sqlx::Error> {
+    let name: Option<(String,)> = sqlx::query_as("DELETE FROM api_token WHERE id = ?1 RETURNING name").bind(id).fetch_optional(&db.w).await?;
+    Ok(name.map(|(n,)| n))
+}
+
 fn cookie_value<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
     headers
         .get_all(COOKIE)

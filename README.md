@@ -176,6 +176,30 @@ scripts/package-app-plugin.sh        # dist/worktrail-journal.zip
 
 Upload the zip at **Customize > Plugins > Upload plugin** in the Claude app, then enter the server address and the token in the plugin's settings.
 
+### On a computer you open over SSH (without the plugin)
+
+A session that the Claude app opens on another computer over SSH runs on that computer. The server address and token
+entered in the plugin's settings are kept on the computer the app is installed on and are not passed to SSH, WSL or
+cloud sessions. In such a session the plugin's `journal` connection therefore reaches the server without a token and is
+shown as "needs login" (this server has no login; that button is of no use), and nothing is recorded by itself.
+
+Run this once on that computer and it does the same job without the plugin. Make one token for each computer.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/KwangJin-Ko/worktrail/main/scripts/setup-remote.sh | bash -s -- http://192.0.2.10:8787
+```
+
+It asks for the token (what you type is not shown). The script checks the server and the token first, then adds the
+journal tools (MCP server `worktrail`) and the recording hooks to that computer's Claude Code settings. The files it
+changes are `~/.claude.json` and `~/.claude/settings.json`; each is copied to `<name>.before-worktrail` first. Sessions
+opened afterwards pick it up.
+
+- Where there is no terminal to type on, give the token with `--token-file FILE` or the `WORKTRAIL_TOKEN` variable.
+- `--no-hooks`: only the tools, nothing recorded by itself.
+- `--remove`: takes everything it set up away again.
+- Do not run it on a computer where the plugin itself works (the app or Claude Code in a terminal used on that
+  computer directly): the same work would be recorded twice.
+
 ### After registering
 
 **Open a new session.** Hooks are read when a session starts, so sessions that were already open are not recorded.
@@ -240,6 +264,7 @@ scripts/build-windows-app.sh --publish "what changed"   # cross-builds on Linux,
 | `serve` | run the server |
 | `set-password [--username name]` | set the password (ends every login) |
 | `token new --name name` | make an API token |
+| `token list`, `token remove --id N` | list the tokens, remove one |
 | `capture list / set / policy` | which projects are recorded |
 | `seed-demo`, `clear-demo` | load and remove sample data |
 | `reindex` | rebuild the search index and the journal (your own text is left alone) |
