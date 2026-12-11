@@ -26,12 +26,12 @@ fn wide(s: &str) -> Vec<u16> {
 
 pub fn alert(text: &str) {
     use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONWARNING, MB_OK, MessageBoxW};
-    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("kjko's workspace").as_ptr(), MB_OK | MB_ICONWARNING) };
+    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("worktrail").as_ptr(), MB_OK | MB_ICONWARNING) };
 }
 
 fn ask(text: &str) -> bool {
     use windows_sys::Win32::UI::WindowsAndMessaging::{IDYES, MB_ICONINFORMATION, MB_YESNO, MessageBoxW};
-    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("kjko's workspace").as_ptr(), MB_YESNO | MB_ICONINFORMATION) == IDYES }
+    unsafe { MessageBoxW(std::ptr::null_mut(), wide(text).as_ptr(), wide("worktrail").as_ptr(), MB_YESNO | MB_ICONINFORMATION) == IDYES }
 }
 
 /// Opens an address with whatever Windows uses for it (the default browser for http).
@@ -83,7 +83,7 @@ fn form_page(server: &str, problem: bool) -> String {
         "열 서버 주소를 적어 주세요."
     };
     format!(
-        r#"<!doctype html><html lang="ko"><meta charset="utf-8"><title>kjko's workspace</title>
+        r#"<!doctype html><html lang="ko"><meta charset="utf-8"><title>worktrail</title>
 <style>
 body{{margin:0;height:100vh;display:grid;place-items:center;background:#f6f5f1;color:#1f1e1b;font:15px/1.6 "Malgun Gothic","Segoe UI",sans-serif}}
 main{{width:min(440px,86vw)}} h1{{margin:0 0 6px;font-size:20px}} p{{margin:0 0 16px;color:#5c5a55}}
@@ -91,7 +91,7 @@ input{{box-sizing:border-box;width:100%;padding:9px 11px;border:1px solid #c9c6b
 div{{display:flex;gap:8px;margin-top:12px}} button{{padding:8px 16px;border:1px solid #1f1e1b;border-radius:6px;background:#1f1e1b;color:#fff;font:inherit;cursor:pointer}}
 small{{display:block;margin-top:18px;color:#8a877f}}
 </style>
-<main><h1>kjko's workspace</h1><p>{note}</p>
+<main><h1>worktrail</h1><p>{note}</p>
 <form id="f"><input id="s" value="{esc}" spellcheck="false" autofocus>
 <div><button type="submit">연결</button></div></form>
 <small>앱 버전 {version}</small></main>
@@ -121,7 +121,7 @@ pub fn run() -> Result<(), String> {
     let icon = None;
     let window = WindowBuilder::new()
         .with_window_icon(icon)
-        .with_title(format!("kjko's workspace {}", update::VERSION))
+        .with_title(format!("worktrail {}", update::VERSION))
         .with_inner_size(LogicalSize::new(1360.0, 880.0))
         .with_min_inner_size(LogicalSize::new(640.0, 480.0))
         .build(&event_loop)
@@ -138,7 +138,7 @@ pub fn run() -> Result<(), String> {
     let builder = if start_ok { builder.with_url(server.borrow().as_str()) } else { builder.with_html(form_page(&server.borrow(), chosen.is_some())) };
     let webview = builder
         // Lets the pages know they run inside the app (the web UI then hides "앱 받기").
-        .with_initialization_script(format!("window.kjkoApp = Object.freeze({{ version: {:?} }});", update::VERSION))
+        .with_initialization_script(format!("window.worktrailApp = Object.freeze({{ version: {:?} }});", update::VERSION))
         // Keys go to the page, not to the window, so the page passes F11 on.
         .with_initialization_script(
             "window.addEventListener('keydown', function (e) { if (e.key === 'F11' && !e.repeat) { e.preventDefault(); window.ipc.postMessage('fullscreen'); } }, true);",

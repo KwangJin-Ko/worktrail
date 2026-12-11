@@ -4,8 +4,8 @@
 //   npm run build && npm run shots
 //
 // Environment:
-//   KJKO_SHOT_DIR       output folder (default ../docs/screenshots)
-//   KJKO_SHOT_PORT      port for the preview server (default 4319)
+//   WORKTRAIL_SHOT_DIR       output folder (default ../docs/screenshots)
+//   WORKTRAIL_SHOT_PORT      port for the preview server (default 4319)
 // On a machine without Chromium's system libraries or without any fonts (a bare server), point
 // LD_LIBRARY_PATH at unpacked libraries and FONTCONFIG_FILE at a fonts.conf that lists a folder with
 // a Korean font. The app itself never downloads fonts.
@@ -17,8 +17,8 @@ import { chromium } from 'playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webDir = resolve(here, '..');
-const outDir = resolve(process.env.KJKO_SHOT_DIR ?? join(webDir, '..', 'docs', 'screenshots'));
-const PORT = Number(process.env.KJKO_SHOT_PORT ?? 4319);
+const outDir = resolve(process.env.WORKTRAIL_SHOT_DIR ?? join(webDir, '..', 'docs', 'screenshots'));
+const PORT = Number(process.env.WORKTRAIL_SHOT_PORT ?? 4319);
 const BASE = `http://127.0.0.1:${PORT}`;
 
 const results = [];
@@ -45,7 +45,7 @@ async function waitForServer(url, ms = 20000) {
 const server = spawn(
   process.execPath,
   [join(webDir, 'node_modules', 'vite', 'bin', 'vite.js'), 'preview', '--port', String(PORT), '--strictPort', '--host', '127.0.0.1'],
-  { cwd: webDir, env: { ...process.env, KJKO_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
+  { cwd: webDir, env: { ...process.env, WORKTRAIL_MOCK: '1' }, stdio: ['ignore', 'pipe', 'pipe'] },
 );
 let serverLog = '';
 server.stdout.on('data', (d) => (serverLog += d));

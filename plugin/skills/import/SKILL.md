@@ -1,9 +1,9 @@
 ---
-description: 플러그인을 쓰기 전에 진행한 과거 Claude Code 세션을 kjko's workspace 업무일지로 가져옵니다. 사용자가 "이전 세션 가져와줘", "과거 작업 기록 가져오기", "기존 세션 일지로 보내줘", "지난 세션들 일지에 넣어줘"처럼 요청할 때 사용합니다. 세션 기록 파일을 서버에 올리면 실제로 작업한 날짜의 일지에 들어갑니다.
+description: 플러그인을 쓰기 전에 진행한 과거 Claude Code 세션을 worktrail 업무일지로 가져옵니다. 사용자가 "이전 세션 가져와줘", "과거 작업 기록 가져오기", "기존 세션 일지로 보내줘", "지난 세션들 일지에 넣어줘"처럼 요청할 때 사용합니다. 세션 기록 파일을 서버에 올리면 실제로 작업한 날짜의 일지에 들어갑니다.
 argument-hint: "[all | 날짜 범위 | 세션 ID]"
 ---
 
-이 PC에 남아 있는 과거 Claude Code 세션 기록(.jsonl)을 kjko's workspace 서버에 올려, 작업한 날짜의 업무일지로 만듭니다. 같은 파일을 다시 올려도 중복되지 않습니다.
+이 PC에 남아 있는 과거 Claude Code 세션 기록(.jsonl)을 worktrail 서버에 올려, 작업한 날짜의 업무일지로 만듭니다. 같은 파일을 다시 올려도 중복되지 않습니다.
 
 사용자가 덧붙인 말: $ARGUMENTS
 
@@ -67,7 +67,7 @@ Get-ChildItem -LiteralPath $dir -Filter *.jsonl -File | ForEach-Object {
 
 ## 3. 업로드 티켓 받기
 
-`mcp__plugin_kjko-workspace-journal_journal__create_import_ticket` 도구를 호출합니다. 결과(JSON)에 `ticket`, `upload_url`, `expires_at` 이 들어 있습니다. 티켓은 15분 동안, 세션 기록 올리기에만 쓸 수 있습니다. 15분이 지나 `401` 이 나오면 새로 받습니다.
+`mcp__plugin_worktrail-journal_journal__create_import_ticket` 도구를 호출합니다. 결과(JSON)에 `ticket`, `upload_url`, `expires_at` 이 들어 있습니다. 티켓은 15분 동안, 세션 기록 올리기에만 쓸 수 있습니다. 15분이 지나 `401` 이 나오면 새로 받습니다.
 
 `upload_url` 이 비어 있으면 `${user_config.server_url}/api/v1/ingest/claude-code/transcript` 를 씁니다.
 
@@ -119,4 +119,4 @@ curl.exe --silent --show-error --noproxy "*" --max-time 600 --header "Authorizat
 
   뽑은 글은 따옴표에서 잘리고 줄바꿈이 `\n` 으로 보입니다. 요약에는 충분하지만 확실하지 않은 것은 쓰지 않습니다. 쓴 초안을 사용자에게 먼저 보여 주고, 좋다고 하면 기록합니다.
 
-기록은 `mcp__plugin_kjko-workspace-journal_journal__journal_note` 도구로 합니다. `session_id` 에는 **지금 세션이 아니라 가져온 그 세션의 ID**(파일 이름)를 넣습니다. 그러면 오늘이 아니라 그 세션이 진행된 날짜의 일지에 붙습니다. 세션이 여러 날에 걸쳐 있고 특정 날짜에 붙이려면 `date` 에 `YYYY-MM-DD` 를 넣습니다. 나머지 항목(`summary`, `done`, `decisions`, `tests_note`, `remaining`, `tags`)은 한국어로 씁니다.
+기록은 `mcp__plugin_worktrail-journal_journal__journal_note` 도구로 합니다. `session_id` 에는 **지금 세션이 아니라 가져온 그 세션의 ID**(파일 이름)를 넣습니다. 그러면 오늘이 아니라 그 세션이 진행된 날짜의 일지에 붙습니다. 세션이 여러 날에 걸쳐 있고 특정 날짜에 붙이려면 `date` 에 `YYYY-MM-DD` 를 넣습니다. 나머지 항목(`summary`, `done`, `decisions`, `tests_note`, `remaining`, `tags`)은 한국어로 씁니다.

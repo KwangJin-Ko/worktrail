@@ -1,21 +1,21 @@
-// Walks through every screen against a REAL kjko-workspace server (the built UI as served by `kjko-workspace serve`),
+// Walks through every screen against a REAL worktrail server (the built UI as served by `worktrail serve`),
 // exercises the main interactions, checks what the server stored, and saves screenshots in light and
 // dark theme (real-<name>.png and real-<name>-dark.png).
 //
-//   KJKO_BASE=http://127.0.0.1:8787 KJKO_PASSWORD=... npm run shots:real
+//   WORKTRAIL_BASE=http://127.0.0.1:8787 WORKTRAIL_PASSWORD=... npm run shots:real
 //
 // The run CHANGES DATA (edits entries, creates pages, blocks and tasks, moves dates). Point it at a
-// throwaway data directory that was filled with `kjko-workspace seed-demo` on the same day; it looks the sample
+// throwaway data directory that was filled with `worktrail seed-demo` on the same day; it looks the sample
 // items up by title and stops early when they are missing.
 //
 // Environment:
-//   KJKO_BASE        server address (default http://127.0.0.1:8787)
-//   KJKO_USER        account name (default owner)
-//   KJKO_PASSWORD    password (required)
-//   KJKO_SHOT_DIR    output folder (default ../docs/screenshots)
-//   KJKO_SHOT_ONLY   comma-separated section names to run (login is always run):
+//   WORKTRAIL_BASE        server address (default http://127.0.0.1:8787)
+//   WORKTRAIL_USER        account name (default owner)
+//   WORKTRAIL_PASSWORD    password (required)
+//   WORKTRAIL_SHOT_DIR    output folder (default ../docs/screenshots)
+//   WORKTRAIL_SHOT_ONLY   comma-separated section names to run (login is always run):
 //                    journal,pages,timetable,gantt,search,board,projects,theme,session
-//   KJKO_SHOT_DEBUG  set to print the stack of page errors
+//   WORKTRAIL_SHOT_DEBUG  set to print the stack of page errors
 // On a machine without Chromium's system libraries or without fonts, point LD_LIBRARY_PATH at unpacked
 // libraries and FONTCONFIG_FILE at a fonts.conf that lists a folder with a Korean font.
 import { mkdir } from 'node:fs/promises';
@@ -25,15 +25,15 @@ import { chromium } from 'playwright';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webDir = resolve(here, '..');
-const outDir = resolve(process.env.KJKO_SHOT_DIR ?? join(webDir, '..', 'docs', 'screenshots'));
-const BASE = (process.env.KJKO_BASE ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
-const USER = process.env.KJKO_USER ?? 'owner';
-const PASSWORD = process.env.KJKO_PASSWORD ?? '';
-const ONLY = (process.env.KJKO_SHOT_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+const outDir = resolve(process.env.WORKTRAIL_SHOT_DIR ?? join(webDir, '..', 'docs', 'screenshots'));
+const BASE = (process.env.WORKTRAIL_BASE ?? 'http://127.0.0.1:8787').replace(/\/+$/, '');
+const USER = process.env.WORKTRAIL_USER ?? 'owner';
+const PASSWORD = process.env.WORKTRAIL_PASSWORD ?? '';
+const ONLY = (process.env.WORKTRAIL_SHOT_ONLY ?? '').split(',').map((s) => s.trim()).filter(Boolean);
 const wants = (section) => ONLY.length === 0 || ONLY.includes(section);
 
 if (!PASSWORD) {
-  console.error('KJKO_PASSWORD is required (the password given to `kjko-workspace set-password`).');
+  console.error('WORKTRAIL_PASSWORD is required (the password given to `worktrail set-password`).');
   process.exit(2);
 }
 
@@ -82,7 +82,7 @@ try {
     if (tolerateFailed && /Failed to load resource: net::ERR_FAILED/.test(text)) return;
     problems.push(`console: ${text}`);
   });
-  page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}${process.env.KJKO_SHOT_DEBUG ? `\n${err.stack}` : ''}`));
+  page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}${process.env.WORKTRAIL_SHOT_DEBUG ? `\n${err.stack}` : ''}`));
   page.on('request', (req) => {
     const url = new URL(req.url());
     if (url.origin !== BASE) problems.push(`external request: ${req.url()}`);
@@ -268,7 +268,7 @@ try {
   const entriesAll = await lite('entry');
   const tasksAll = await lite('task');
   if (!tasksAll.some((t) => t.title === '웹 화면 붙이기')) {
-    throw new Error('sample data not found: run `kjko-workspace seed-demo` on a fresh data directory first');
+    throw new Error('sample data not found: run `worktrail seed-demo` on a fresh data directory first');
   }
   console.log(`    server today ${T}, zone ${TZ}, ${entriesAll.length} entries, ${tasksAll.length} tasks`);
 
@@ -288,7 +288,7 @@ try {
 
     await step('journal: today is a list of compact cards, with a month strip and a day note', async () => {
       await page.goto(`${BASE}/journal`);
-      await page.evaluate(() => localStorage.removeItem('kjko-workspace.journal.expandAll'));
+      await page.evaluate(() => localStorage.removeItem('worktrail.journal.expandAll'));
       await page.reload();
       await page.locator('article.card .head').first().waitFor();
       await page.locator('.daynote-read li').first().waitFor();
@@ -348,7 +348,7 @@ try {
       await shot('journal-expanded');
       await page.getByRole('button', { name: '모두 접기' }).click();
       assert((await page.locator('article.card.open').count()) === 0, 'cards did not collapse again');
-      assert((await page.evaluate(() => localStorage.getItem('kjko-workspace.journal.expandAll'))) === '0', 'collapsed state not stored');
+      assert((await page.evaluate(() => localStorage.getItem('worktrail.journal.expandAll'))) === '0', 'collapsed state not stored');
       return `${n} cards opened and collapsed`;
     });
 
@@ -686,7 +686,7 @@ try {
       const mark = requests.length;
       await page.goto(`${BASE}/pages`);
       await page.evaluate(() => {
-        for (const k of Object.keys(localStorage)) if (k.startsWith('kjko-workspace.pages.') || k.startsWith('kjko-workspace.editor')) localStorage.removeItem(k);
+        for (const k of Object.keys(localStorage)) if (k.startsWith('worktrail.pages.') || k.startsWith('worktrail.editor')) localStorage.removeItem(k);
       });
       await page.reload();
       await page.getByText('문서를 고르세요').waitFor();
@@ -972,7 +972,7 @@ try {
       await saved();
       const after = await getItem(minutes.id);
       assert(after.body_md.includes(draft) && after.tags.includes('또다른탭'), 'the recovered draft was not saved, or the other change was lost');
-      assert((await page.evaluate((id) => localStorage.getItem(`kjko-workspace.pages.draft.${id}`), minutes.id)) === null, 'the kept copy was not removed after the save');
+      assert((await page.evaluate((id) => localStorage.getItem(`worktrail.pages.draft.${id}`), minutes.id)) === null, 'the kept copy was not removed after the save');
       return 'toast on leaving, banner on return, draft restored and saved';
     });
 

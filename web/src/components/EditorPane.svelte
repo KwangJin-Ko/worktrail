@@ -35,7 +35,7 @@
     onblur,
     knownTitles = null,
     foldKey = undefined,
-    storageKey = 'kjko-workspace.editor',
+    storageKey = 'worktrail.editor',
     ariaLabel = '본문',
     bare = false,
     actions,

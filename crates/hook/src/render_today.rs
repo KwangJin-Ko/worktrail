@@ -1,4 +1,4 @@
-//! `kjko-workspace-hook render --today`: today's captured sessions as Markdown, from the local outbox
+//! `worktrail-hook render --today`: today's captured sessions as Markdown, from the local outbox
 //! alone. It uses the same fold as the server (`workspace_core::fold_session`), so what it prints
 //! is what the journal will show, and it works with no server at all (design milestone M1).
 

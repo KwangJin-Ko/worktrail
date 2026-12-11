@@ -11,7 +11,7 @@
 //! read statement ([`lookup`]); a dropped event writes nothing, except the one row that
 //! lists a newly seen project as `pending`.
 //!
-//! The native client (`kjko-workspace-hook`) keeps its own allow-list on the laptop and is
+//! The native client (`worktrail-hook`) keeps its own allow-list on the laptop and is
 //! not affected by this policy.
 
 use crate::db::Db;
@@ -41,7 +41,7 @@ pub enum Decision {
 }
 
 impl Decision {
-    /// Short word for the `X-Kjko-Capture` response header.
+    /// Short word for the `X-Worktrail-Capture` response header.
     pub fn as_str(self) -> &'static str {
         match self {
             Decision::Record => "recorded",

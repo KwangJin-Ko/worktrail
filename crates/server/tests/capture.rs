@@ -42,7 +42,7 @@ struct Reply {
 
 impl Reply {
     fn capture(&self) -> &str {
-        self.headers.get("x-kjko-capture").and_then(|v| v.to_str().ok()).unwrap_or("")
+        self.headers.get("x-worktrail-capture").and_then(|v| v.to_str().ok()).unwrap_or("")
     }
 }
 
@@ -131,7 +131,7 @@ impl TestApp {
         let headers = [
             ("authorization", bearer.as_str()),
             ("content-type", "application/json"),
-            ("x-kjko-project-dir", project_dir),
+            ("x-worktrail-project-dir", project_dir),
         ];
         // Hooks never arrive in the same millisecond; keep the stored order that of the calls.
         tokio::time::sleep(std::time::Duration::from_millis(2)).await;
@@ -335,7 +335,7 @@ async fn raw_hook_maps_every_forwarded_event_and_answers_with_hook_output() {
             assert_eq!(r.body["hookSpecificOutput"]["hookEventName"], "SessionStart");
             let hint = r.body["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
             assert!(hint.contains("\"live-1\""), "{hint}");
-            assert!(hint.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note"), "{hint}");
+            assert!(hint.contains("mcp__plugin_worktrail-journal_journal__journal_note"), "{hint}");
             assert!(hint.contains("요청할 때만"), "{hint}");
         } else {
             // Nothing on stdout for the other events.
@@ -593,7 +593,7 @@ async fn raw_hook_ignores_what_it_cannot_use_and_needs_a_token() {
     let anon = t.raw(Method::POST, HOOK, &[], input.clone()).await;
     assert_eq!(anon.status, StatusCode::UNAUTHORIZED);
     let wrong = t
-        .raw(Method::POST, HOOK, &[("authorization", "Bearer kjko_wrong")], input.clone())
+        .raw(Method::POST, HOOK, &[("authorization", "Bearer wt_wrong")], input.clone())
         .await;
     assert_eq!(wrong.status, StatusCode::UNAUTHORIZED);
     // A browser session cannot be made to post hook input from another site.
@@ -865,7 +865,7 @@ async fn mcp_handshake_and_tool_list() {
     assert!(init.headers.get("mcp-session-id").is_none());
     let result = &init.body["result"];
     assert_eq!(result["protocolVersion"], "2025-06-18");
-    assert_eq!(result["serverInfo"]["name"], "kjko-workspace");
+    assert_eq!(result["serverInfo"]["name"], "worktrail");
     assert!(result["capabilities"]["tools"].is_object());
     let instructions = result["instructions"].as_str().unwrap();
     assert!(
@@ -952,7 +952,7 @@ async fn mcp_refuses_what_it_must() {
     // No token, a wrong token, and a browser cookie: 401 with a challenge.
     for headers in [
         vec![],
-        vec![("authorization", "Bearer kjko_wrong")],
+        vec![("authorization", "Bearer wt_wrong")],
         vec![("cookie", t.cookie.as_str())],
     ] {
         let r = t.raw(Method::POST, "/mcp", &headers, ping.clone()).await;
@@ -2038,11 +2038,11 @@ async fn upload_tickets_expire_and_open_nothing_but_the_import() {
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        t.import_as("Bearer kjko_wrong", "", file.clone()).await.status,
+        t.import_as("Bearer wt_wrong", "", file.clone()).await.status,
         StatusCode::UNAUTHORIZED
     );
     assert_eq!(
-        t.import_as("Bearer kjkoimp_wrong", "", file.clone()).await.status,
+        t.import_as("Bearer wtimp_wrong", "", file.clone()).await.status,
         StatusCode::UNAUTHORIZED
     );
     let with_cookie = t
@@ -2061,7 +2061,7 @@ async fn upload_tickets_expire_and_open_nothing_but_the_import() {
     assert!(!is_error, "{text}");
     let info: Value = serde_json::from_str(&text).unwrap();
     let ticket = info["ticket"].as_str().unwrap();
-    assert!(ticket.starts_with("kjkoimp_"));
+    assert!(ticket.starts_with("wtimp_"));
     assert_eq!(info["upload_url"], format!("http://{HOST}{IMPORT}"));
     let ttl = ts(info["expires_at"].as_str().unwrap()) - now_ms();
     assert!((14 * 60_000..=15 * 60_000).contains(&ttl), "{ttl}");

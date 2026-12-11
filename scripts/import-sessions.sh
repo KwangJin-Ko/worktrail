@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Import past Claude Code sessions into kjko's workspace (the journal lands on the days the
+# Import past Claude Code sessions into worktrail (the journal lands on the days the
 # work really happened). Uploads the session transcripts Claude Code keeps on this machine
 # to POST /api/v1/ingest/claude-code/transcript. Safe to run again: the server stores each
 # event once.
 #
 # Usage:
-#   KJKO_TOKEN=kjko_... scripts/import-sessions.sh --server http://192.0.2.10:8787 --all
-#   KJKO_TOKEN=kjko_... scripts/import-sessions.sh --server http://192.0.2.10:8787 --project ~/work/shop-api
+#   WORKTRAIL_TOKEN=wt_... scripts/import-sessions.sh --server http://192.0.2.10:8787 --all
+#   WORKTRAIL_TOKEN=wt_... scripts/import-sessions.sh --server http://192.0.2.10:8787 --project ~/work/shop-api
 #   printf '%s\n' "$TOKEN" | scripts/import-sessions.sh --server URL --token-stdin --all
 #
-# The token is read from the KJKO_TOKEN environment variable, or from the first line of
+# The token is read from the WORKTRAIL_TOKEN environment variable, or from the first line of
 # standard input with --token-stdin. It is never taken from the command line.
 #
 # Options:
@@ -38,7 +38,7 @@ while [ $# -gt 0 ]; do
     --config-dir) CONFIG_DIR="${2:?--config-dir 뒤에 폴더가 필요합니다}"; shift ;;
     --token-stdin) TOKEN_STDIN=1 ;;
     -h|--help) sed -n '2,27p' "${BASH_SOURCE[0]}"; exit 0 ;;
-    --token|--token=*) echo "토큰은 명령줄에 쓰지 않습니다. KJKO_TOKEN 환경 변수나 --token-stdin 을 쓰세요." >&2; exit 2 ;;
+    --token|--token=*) echo "토큰은 명령줄에 쓰지 않습니다. WORKTRAIL_TOKEN 환경 변수나 --token-stdin 을 쓰세요." >&2; exit 2 ;;
     *) echo "알 수 없는 옵션: $1" >&2; exit 2 ;;
   esac
   shift
@@ -49,10 +49,10 @@ if [ "$ALL" -eq 1 ] && [ -n "$PROJECT" ]; then echo "--all 과 --project 는 함
 if [ "$ALL" -eq 0 ] && [ -z "$PROJECT" ]; then echo "--all 또는 --project DIR 중 하나가 필요합니다." >&2; exit 2; fi
 command -v curl >/dev/null 2>&1 || { echo "curl 을 찾을 수 없습니다." >&2; exit 1; }
 
-TOKEN="${KJKO_TOKEN:-}"
+TOKEN="${WORKTRAIL_TOKEN:-}"
 if [ "$TOKEN_STDIN" -eq 1 ]; then IFS= read -r TOKEN || true; fi
 TOKEN="$(printf '%s' "$TOKEN" | tr -d '\r\n')"
-[ -n "$TOKEN" ] || { echo "토큰이 없습니다. KJKO_TOKEN 환경 변수에 넣거나 --token-stdin 으로 넘기세요." >&2; exit 2; }
+[ -n "$TOKEN" ] || { echo "토큰이 없습니다. WORKTRAIL_TOKEN 환경 변수에 넣거나 --token-stdin 으로 넘기세요." >&2; exit 2; }
 case "$TOKEN" in *'"'*|*'\'*) echo "토큰에 쓸 수 없는 문자가 있습니다." >&2; exit 2 ;; esac
 
 SERVER="${SERVER%/}"
@@ -63,7 +63,7 @@ PROJECTS="$CONFIG_DIR/projects"
 # The token goes to curl in a private config file, not on its command line (where other
 # users of the machine could see it in the process list).
 umask 077
-CURL_CFG="$(mktemp "${TMPDIR:-/tmp}/kjko-import.XXXXXX")" || exit 1
+CURL_CFG="$(mktemp "${TMPDIR:-/tmp}/worktrail-import.XXXXXX")" || exit 1
 trap 'rm -f "$CURL_CFG"' EXIT
 printf 'header = "Authorization: Bearer %s"\n' "$TOKEN" > "$CURL_CFG"
 

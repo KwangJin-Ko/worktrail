@@ -13,7 +13,7 @@
 /scripts/local.env
 
 # Built collector program of the native plugin (scripts/install-plugin.sh makes it)
-/plugin-native/bin/kjko-workspace-hook
+/plugin-native/bin/worktrail-hook
 
 # Working notes and reviews that are not part of the project
 /docs/review

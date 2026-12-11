@@ -2,7 +2,7 @@
 //! (`projects.json`).
 //!
 //! Both are small JSON files. JSON instead of TOML keeps the binary free of another parser
-//! and the hook path fast; the files are written by `kjko-workspace-hook login` / `enable` /
+//! and the hook path fast; the files are written by `worktrail-hook login` / `enable` /
 //! `narrative`, and can be edited by hand.
 
 use crate::paths::{self, Dirs};
@@ -72,9 +72,9 @@ impl Default for NarrativeConfig {
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(default)]
 pub struct Config {
-    /// Base URL of the kjko-workspace server, without a trailing slash.
+    /// Base URL of the worktrail server, without a trailing slash.
     pub server: Option<String>,
-    /// API token (`kjko-workspace token new`).
+    /// API token (`worktrail token new`).
     pub token: Option<String>,
     pub narrative: NarrativeConfig,
     /// Extra redaction patterns (regex syntax of the `regex` crate), design 7.5.

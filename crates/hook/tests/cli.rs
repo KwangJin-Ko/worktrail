@@ -1,8 +1,8 @@
-//! Tests that run the real `kjko-workspace-hook` binary.
+//! Tests that run the real `worktrail-hook` binary.
 //!
-//! Every invocation gets `KJKO_CONFIG_DIR` / `KJKO_STATE_DIR` (and `HOME`) inside a scratch
+//! Every invocation gets `WORKTRAIL_CONFIG_DIR` / `WORKTRAIL_STATE_DIR` (and `HOME`) inside a scratch
 //! folder, so nothing touches the real home configuration. The scratch base is
-//! `KJKO_TEST_SCRATCH` when set, else cargo's per-target temp folder.
+//! `WORKTRAIL_TEST_SCRATCH` when set, else cargo's per-target temp folder.
 //!
 //! Network: a tiny mock of the ingest endpoint listens on a kernel-assigned loopback port
 //! for the duration of a test. The real server is exercised by the end-to-end script, not
@@ -29,7 +29,7 @@ struct Sandbox {
 
 impl Sandbox {
     fn new(name: &str) -> Sandbox {
-        let root = std::env::var_os("KJKO_TEST_SCRATCH")
+        let root = std::env::var_os("WORKTRAIL_TEST_SCRATCH")
             .map(PathBuf::from)
             .unwrap_or_else(|| PathBuf::from(env!("CARGO_TARGET_TMPDIR")));
         let base = root.join(format!("cli-{name}-{}", std::process::id()));
@@ -58,9 +58,9 @@ impl Sandbox {
     /// The binary with a clean, sandboxed environment. The test run itself may happen
     /// inside a Claude Code session, so its session variables are removed.
     fn cmd(&self) -> Command {
-        let mut c = Command::new(env!("CARGO_BIN_EXE_kjko-workspace-hook"));
-        c.env("KJKO_CONFIG_DIR", self.config_dir())
-            .env("KJKO_STATE_DIR", self.state_dir())
+        let mut c = Command::new(env!("CARGO_BIN_EXE_worktrail-hook"));
+        c.env("WORKTRAIL_CONFIG_DIR", self.config_dir())
+            .env("WORKTRAIL_STATE_DIR", self.state_dir())
             .env("HOME", self.base.join("home"))
             // The sandbox lives inside this repository's target folder: git must not walk up
             // out of it and take the repository for the project.
@@ -69,7 +69,7 @@ impl Sandbox {
             .env_remove("XDG_STATE_HOME")
             .env_remove("CLAUDE_PROJECT_DIR")
             .env_remove("CLAUDE_CODE_SESSION_ID")
-            .env_remove("KJKO_TOKEN")
+            .env_remove("WORKTRAIL_TOKEN")
             .env_remove("HTTP_PROXY")
             .env_remove("http_proxy")
             .env_remove("ALL_PROXY")
@@ -87,14 +87,14 @@ impl Sandbox {
         let out = self.run(args);
         assert!(
             out.status.success(),
-            "kjko-workspace-hook {args:?} failed: {}\n{}",
+            "worktrail-hook {args:?} failed: {}\n{}",
             String::from_utf8_lossy(&out.stdout),
             String::from_utf8_lossy(&out.stderr)
         );
         String::from_utf8_lossy(&out.stdout).to_string()
     }
 
-    /// Pipe a hook input into `kjko-workspace-hook hook <event>`.
+    /// Pipe a hook input into `worktrail-hook hook <event>`.
     fn hook_cmd(&self, mut cmd: Command, event: &str, mut input: Value) -> Output {
         if input.get("cwd").is_none() {
             input["cwd"] = json!(self.project.to_string_lossy());
@@ -172,7 +172,7 @@ struct Request {
     body: Value,
 }
 
-/// A minimal stand-in for the kjko-workspace server: `/api/v1/me` and the ingest endpoint, with event
+/// A minimal stand-in for the worktrail server: `/api/v1/me` and the ingest endpoint, with event
 /// id de-duplication like the real one. `status` chooses the response code for ingest.
 struct Mock {
     addr: SocketAddr,
@@ -361,7 +361,7 @@ fn hooks_are_silent_and_record_only_in_enabled_projects() {
                 .as_str()
                 .unwrap();
             assert!(
-                text.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note")
+                text.contains("mcp__plugin_worktrail-journal_journal__journal_note")
                     && text.contains("\"s1\"")
                     && text.contains("진행 내용 정리해서 적어줘"),
                 "{text}"
@@ -500,7 +500,7 @@ fn stop_hook_is_silent_by_default_and_asks_only_in_the_opt_in_modes() {
         .as_str()
         .unwrap();
     assert!(
-        text.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note")
+        text.contains("mcp__plugin_worktrail-journal_journal__journal_note")
             && text.contains("n1")
     );
 
@@ -531,7 +531,7 @@ fn stop_hook_is_silent_by_default_and_asks_only_in_the_opt_in_modes() {
         v["systemMessage"]
             .as_str()
             .unwrap()
-            .contains("/kjko-workspace-journal:wrap")
+            .contains("/worktrail-journal:wrap")
     );
     // Back to the default, under its former name `off` as well.
     assert!(sb.ok(&["narrative", "off"]).contains("manual"));
@@ -555,8 +555,8 @@ fn without_a_home_folder_nothing_is_written_into_the_working_directory() {
             .env_remove("USERPROFILE")
             .env_remove("APPDATA")
             .env_remove("LOCALAPPDATA")
-            .env_remove("KJKO_CONFIG_DIR")
-            .env_remove("KJKO_STATE_DIR")
+            .env_remove("WORKTRAIL_CONFIG_DIR")
+            .env_remove("WORKTRAIL_STATE_DIR")
             .current_dir(&sb.project);
         c
     };
@@ -568,7 +568,7 @@ fn without_a_home_folder_nothing_is_written_into_the_working_directory() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert!(
-        String::from_utf8_lossy(&out.stderr).contains("KJKO_CONFIG_DIR"),
+        String::from_utf8_lossy(&out.stderr).contains("WORKTRAIL_CONFIG_DIR"),
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
@@ -587,7 +587,7 @@ fn without_a_home_folder_nothing_is_written_into_the_working_directory() {
     assert!(out.stdout.is_empty() && out.stderr.is_empty());
     // Only one of the two overrides: still no place for the other half.
     let out = bare()
-        .env("KJKO_CONFIG_DIR", sb.config_dir())
+        .env("WORKTRAIL_CONFIG_DIR", sb.config_dir())
         .args(["status"])
         .stdin(Stdio::null())
         .output()
@@ -616,7 +616,7 @@ fn without_a_home_folder_nothing_is_written_into_the_working_directory() {
         assert!(out.status.success());
         assert!(
             sb.base
-                .join("xdg-config/kjko-workspace/projects.json")
+                .join("xdg-config/worktrail/projects.json")
                 .exists()
         );
     }
@@ -761,7 +761,7 @@ fn flush_advances_only_on_success_and_replay_is_harmless() {
         last.body["client_version"]
             .as_str()
             .unwrap()
-            .starts_with("kjko-workspace-hook/")
+            .starts_with("worktrail-hook/")
     );
     let texts: Vec<&str> = last.body["events"]
         .as_array()
@@ -1163,8 +1163,8 @@ fn login_status_render_pause_and_permissions() {
     assert_eq!(sb.run(&["render", "--date", "어제"]).status.code(), Some(2));
 
     // Help and unknown commands.
-    assert!(sb.ok(&["--help"]).contains("kjko-workspace-hook enable"));
-    assert!(sb.ok(&["--version"]).starts_with("kjko-workspace-hook "));
+    assert!(sb.ok(&["--help"]).contains("worktrail-hook enable"));
+    assert!(sb.ok(&["--version"]).starts_with("worktrail-hook "));
     assert_eq!(sb.run(&["frobnicate"]).status.code(), Some(2));
 }
 

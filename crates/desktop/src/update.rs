@@ -5,9 +5,9 @@ use std::time::Duration;
 use workspace_core::app_release::{Release, is_newer, verify};
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Public key of the server that may update this app (`KJKO_APP_PUBKEY` at build time).
+/// Public key of the server that may update this app (`WORKTRAIL_APP_PUBKEY` at build time).
 /// Without it the app never replaces itself.
-pub const PUBLIC_KEY: Option<&str> = option_env!("KJKO_APP_PUBKEY");
+pub const PUBLIC_KEY: Option<&str> = option_env!("WORKTRAIL_APP_PUBKEY");
 
 /// A file larger than this is not an app release.
 const MAX_BYTES: u64 = 300 * 1024 * 1024;
@@ -80,7 +80,7 @@ mod tests {
 
     #[test]
     fn release_file_names_stay_inside_the_folder() {
-        assert!(plain_name("kjko-workspace-app-0.2.0.exe"));
+        assert!(plain_name("worktrail-app-0.2.0.exe"));
         assert!(!plain_name("../x.exe"));
         assert!(!plain_name("a/b.exe"));
         assert!(!plain_name(".hidden"));

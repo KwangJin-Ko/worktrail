@@ -1,6 +1,6 @@
-# kjko-workspace-journal: Claude 에서 한 작업을 kjko's workspace 업무일지로
+# worktrail-journal: Claude 에서 한 작업을 worktrail 업무일지로
 
-Claude Code(Claude 앱의 Code 탭, 터미널의 `claude`)로 한 작업을 kjko's workspace 서버의 그날 업무일지에
+Claude Code(Claude 앱의 Code 탭, 터미널의 `claude`)로 한 작업을 worktrail 서버의 그날 업무일지에
 남기는 플러그인입니다. **노트북에 설치할 프로그램이 없습니다.** 플러그인을 추가하고 서버 주소와 토큰을
 넣은 뒤 새 세션을 열면 됩니다.
 
@@ -17,26 +17,26 @@ Claude Code(Claude 앱의 Code 탭, 터미널의 `claude`)로 한 작업을 kjko
 
 ## 준비물
 
-1. kjko's workspace 서버가 켜져 있고, 작업하는 PC 가 그 주소(예: `https://workspace.example.com` 또는
+1. worktrail 서버가 켜져 있고, 작업하는 PC 가 그 주소(예: `https://workspace.example.com` 또는
    `http://192.0.2.10:8787`)에 닿을 것. 주소를 정하는 방법은 저장소 README 의 2절에 있습니다.
 2. API 토큰. 서버가 있는 PC 에서 만듭니다. 한 번만 출력되니 바로 복사해 둡니다.
 
    ```bash
-   kjko-workspace token new --name 회사노트북
+   worktrail token new --name 회사노트북
    ```
 
-3. Claude 앱에 올려서 쓸 때만: 올릴 파일 `dist/kjko-workspace-journal.zip`. 저장소에서
+3. Claude 앱에 올려서 쓸 때만: 올릴 파일 `dist/worktrail-journal.zip`. 저장소에서
    `scripts/package-app-plugin.sh` 를 실행하면 만들어집니다.
 
 ## 설치 (가) Claude 앱
 
-1. Claude 앱에서 **Customize > Plugins > Upload plugin** 을 열고 `kjko-workspace-journal.zip` 을 올립니다.
+1. Claude 앱에서 **Customize > Plugins > Upload plugin** 을 열고 `worktrail-journal.zip` 을 올립니다.
 2. 플러그인 설정에 두 값을 넣습니다.
    - **서버 주소**: 예 `https://workspace.example.com`. 끝에 `/` 를 붙이지 않습니다.
-   - **API 토큰**: 위에서 만든 `kjko_...` 값. 토큰은 이 칸에만 넣습니다. 대화에 붙여 넣지 않습니다.
+   - **API 토큰**: 위에서 만든 `wt_...` 값. 토큰은 이 칸에만 넣습니다. 대화에 붙여 넣지 않습니다.
 3. **새 세션을 엽니다.** 훅과 도구는 세션을 시작할 때 읽히므로, 이미 열려 있던 세션은 기록되지 않습니다.
-4. 확인: 새 세션에서 아무 말이나 한 번 보낸 뒤 kjko's workspace 화면의 오늘 일지에 칸이 생겼는지 봅니다.
-   서버가 있는 PC 에서는 `kjko-workspace capture list` 로 프로젝트 이름과 마지막 기록 시각을 볼 수 있습니다.
+4. 확인: 새 세션에서 아무 말이나 한 번 보낸 뒤 worktrail 화면의 오늘 일지에 칸이 생겼는지 봅니다.
+   서버가 있는 PC 에서는 `worktrail capture list` 로 프로젝트 이름과 마지막 기록 시각을 볼 수 있습니다.
 
 앱 화면에서 직접 해 보지는 못했습니다. 설정 칸이 뜨는 시점과 위치가 위 설명과 다를 수 있습니다
 ([확인하지 못한 것](#확인하지-못한-것)).
@@ -44,41 +44,41 @@ Claude Code(Claude 앱의 Code 탭, 터미널의 `claude`)로 한 작업을 kjko
 ## 설치 (나) 터미널
 
 GitHub 저장소를 마켓플레이스로 추가합니다(`KwangJin-Ko/worktrail` 는 이 저장소). 저장소를 받아 둔 PC 에서는 그 폴더의
-경로를, 저장소 없이 쓰려면 `dist/kjko-workspace-journal-marketplace.zip` 을 푼 폴더의 경로를 대신 적어도 됩니다.
+경로를, 저장소 없이 쓰려면 `dist/worktrail-journal-marketplace.zip` 을 푼 폴더의 경로를 대신 적어도 됩니다.
 
 ```bash
 claude plugin marketplace add KwangJin-Ko/worktrail          # 또는 /경로/저장소, /경로/plugin
-claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
+claude plugin install worktrail-journal@worktrail --config server_url=https://workspace.example.com
 ```
 
-Claude Code 안에서는 `/plugin marketplace add KwangJin-Ko/worktrail` 와 `/plugin install kjko-workspace-journal@kjko-workspace` 입니다.
+Claude Code 안에서는 `/plugin marketplace add KwangJin-Ko/worktrail` 와 `/plugin install worktrail-journal@worktrail` 입니다.
 
 토큰은 명령줄에 쓰지 않고 표준입력으로 넣습니다(명령 기록과 프로세스 목록에 남지 않도록).
 
 macOS · Linux:
 
 ```bash
-read -rs KJKO_TOKEN && printf '{"server_token":"%s"}' "$KJKO_TOKEN" | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; unset KJKO_TOKEN
+read -rs WORKTRAIL_TOKEN && printf '{"server_token":"%s"}' "$WORKTRAIL_TOKEN" | claude plugin configure worktrail-journal@worktrail --values-stdin; unset WORKTRAIL_TOKEN
 ```
 
 Windows PowerShell:
 
 ```powershell
-$t = Read-Host "token"; '{"server_token":"' + $t + '"}' | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; Remove-Variable t
+$t = Read-Host "token"; '{"server_token":"' + $t + '"}' | claude plugin configure worktrail-journal@worktrail --values-stdin; Remove-Variable t
 ```
 
-`claude plugin configure kjko-workspace-journal@kjko-workspace` 만 실행하면 어떤 값이 비어 있는지 보여 줍니다.
+`claude plugin configure worktrail-journal@worktrail` 만 실행하면 어떤 값이 비어 있는지 보여 줍니다.
 그런 다음 새 세션을 엽니다. 설치하지 않고 한 세션만 시험하려면 `claude --plugin-dir /경로/plugin` 으로 열고
-`claude --plugin-dir /경로/plugin plugin configure kjko-workspace-journal@inline --values-stdin` 으로 값을 넣습니다.
+`claude --plugin-dir /경로/plugin plugin configure worktrail-journal@inline --values-stdin` 으로 값을 넣습니다.
 
 ## 쓰는 법
 
 | 하고 싶은 것 | 방법 |
 | --- | --- |
-| 이 세션의 작업을 일지에 정리 | "진행 내용 정리해서 적어줘", "업무일지 작성해줘" 라고 말하거나 `/kjko-workspace-journal:wrap` |
-| 오늘 일지에 메모 한 칸 | `/kjko-workspace-journal:note 메모 내용` |
-| 이 세션만 기록 중지 / 다시 시작 | `/kjko-workspace-journal:pause`, `/kjko-workspace-journal:pause resume` |
-| 과거 세션 가져오기 | "이전 세션 가져와줘" 라고 말하거나 `/kjko-workspace-journal:import` |
+| 이 세션의 작업을 일지에 정리 | "진행 내용 정리해서 적어줘", "업무일지 작성해줘" 라고 말하거나 `/worktrail-journal:wrap` |
+| 오늘 일지에 메모 한 칸 | `/worktrail-journal:note 메모 내용` |
+| 이 세션만 기록 중지 / 다시 시작 | `/worktrail-journal:pause`, `/worktrail-journal:pause resume` |
+| 과거 세션 가져오기 | "이전 세션 가져와줘" 라고 말하거나 `/worktrail-journal:import` |
 
 서술은 요청할 때만 씁니다. 요청하지 않으면 사실만 쌓이고, 일지 칸에는 프롬프트와 수정 파일, 명령, 테스트
 결과가 정리되어 보입니다.
@@ -90,10 +90,10 @@ $t = Read-Host "token"; '{"server_token":"' + $t + '"}' | claude plugin configur
 서버가 있는 PC 에서:
 
 ```bash
-kjko-workspace capture list                    # 정책과 프로젝트별 상태
-kjko-workspace capture set 프로젝트이름 off    # 이 프로젝트는 기록하지 않음 (on 으로 다시 켬)
-kjko-workspace capture policy approved_only    # 처음 보는 프로젝트는 켜기 전까지 기록하지 않음
-kjko-workspace capture policy all              # 기본값: 끈 프로젝트만 빼고 모두 기록
+worktrail capture list                    # 정책과 프로젝트별 상태
+worktrail capture set 프로젝트이름 off    # 이 프로젝트는 기록하지 않음 (on 으로 다시 켬)
+worktrail capture policy approved_only    # 처음 보는 프로젝트는 켜기 전까지 기록하지 않음
+worktrail capture policy all              # 기본값: 끈 프로젝트만 빼고 모두 기록
 ```
 
 - `off` 인 프로젝트와 승인 대기 중인 프로젝트의 훅 입력은 서버가 받는 즉시 버립니다. 저장하지 않으므로 나중에
@@ -130,14 +130,14 @@ Claude Code 는 세션마다 기록 파일(`<설정 폴더>/projects/<프로젝�
 `scripts/import-sessions.ps1`(Windows PowerShell). 토큰은 환경 변수나 표준입력으로만 받습니다.
 
 ```bash
-read -rs KJKO_TOKEN; export KJKO_TOKEN
+read -rs WORKTRAIL_TOKEN; export WORKTRAIL_TOKEN
 scripts/import-sessions.sh --server https://workspace.example.com --all --dry-run    # 먼저 무엇이 들어갈지 보기
 scripts/import-sessions.sh --server https://workspace.example.com --all
 scripts/import-sessions.sh --server https://workspace.example.com --project ~/work/shop-api --with-subagents
 ```
 
 ```powershell
-$env:KJKO_TOKEN = Read-Host "token"
+$env:WORKTRAIL_TOKEN = Read-Host "token"
 .\scripts\import-sessions.ps1 -Server https://workspace.example.com -All -DryRun
 .\scripts\import-sessions.ps1 -Server https://workspace.example.com -All
 ```
@@ -214,14 +214,14 @@ $env:KJKO_TOKEN = Read-Host "token"
 - 토큰은 플러그인 설정에 저장됩니다(민감 값으로 표시해 두어 Claude Code 가 자격 증명 저장소에 둡니다).
   훅이 실행되는 순간에는 `curl` 의 인자로 전달되므로, 같은 PC 의 다른 사용자가 프로세스 목록에서 잠깐 볼 수
   있습니다. 혼자 쓰는 노트북을 전제로 한 선택입니다.
-- 토큰을 지우는 명령은 아직 없습니다(`kjko-workspace token new` 만 있습니다). 토큰이 새었다고 생각되면 서버의
+- 토큰을 지우는 명령은 아직 없습니다(`worktrail token new` 만 있습니다). 토큰이 새었다고 생각되면 서버의
   데이터베이스에서 `api_token` 의 해당 줄을 지워야 합니다.
 
 ## 문제가 생기면
 
 | 증상 | 볼 것 |
 | --- | --- |
-| 일지에 아무것도 안 생김 | 새 세션인지. 서버 주소에 닿는지. 서버에서 `kjko-workspace capture list` 에 프로젝트가 "끔"·"대기" 인지 |
+| 일지에 아무것도 안 생김 | 새 세션인지. 서버 주소에 닿는지. 서버에서 `worktrail capture list` 에 프로젝트가 "끔"·"대기" 인지 |
 | 세션 시작 때 훅 오류가 보임 | 서버 주소와 토큰. 작업하는 PC 에서 `curl -I <서버 주소>/mcp` 의 첫 줄이 `405` 면 서버에는 닿은 것 |
 | "정리해서 적어줘" 가 실패 | `/mcp` 에서 `journal` 서버가 연결되었는지. 토큰이 맞는지 |
 | 프로젝트 이름이 이상함 | 이름은 작업 폴더 이름입니다. 한글·공백 폴더 이름은 Windows 에서 확인하지 못했습니다 |
@@ -256,5 +256,5 @@ plugin/
   hooks/hooks.json                  일곱 가지 훅 → curl 로 POST /api/v1/ingest/claude-code/hook
   .mcp.json                         HTTP MCP 서버 (<서버 주소>/mcp): journal_note, journal_memo,
                                     journal_pause, create_import_ticket
-  skills/wrap, note, pause, import  /kjko-workspace-journal:wrap, :note, :pause, :import
+  skills/wrap, note, pause, import  /worktrail-journal:wrap, :note, :pause, :import
 ```

@@ -2,9 +2,9 @@ use std::path::PathBuf;
 use std::process::Command;
 
 fn main() {
-    println!("cargo:rerun-if-env-changed=KJKO_APP_PUBKEY");
-    println!("cargo:rerun-if-env-changed=KJKO_APP_SERVER");
-    println!("cargo:rerun-if-env-changed=KJKO_WINDRES");
+    println!("cargo:rerun-if-env-changed=WORKTRAIL_APP_PUBKEY");
+    println!("cargo:rerun-if-env-changed=WORKTRAIL_APP_SERVER");
+    println!("cargo:rerun-if-env-changed=WORKTRAIL_WINDRES");
     println!("cargo:rerun-if-changed=assets/app.ico");
     println!("cargo:rustc-check-cfg=cfg(has_icon)");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
@@ -15,9 +15,9 @@ fn main() {
     println!("cargo:rustc-link-arg-bins=-Wl,--delayload=WebView2Loader.dll");
 
     // The icon of the program file (Explorer, taskbar): resource 1. Needs a resource compiler
-    // (`KJKO_WINDRES`, set by scripts/build-windows-app.sh); without one the program has no icon.
-    let Some(windres) = std::env::var_os("KJKO_WINDRES") else {
-        println!("cargo:warning=KJKO_WINDRES is not set: the program is built without its icon");
+    // (`WORKTRAIL_WINDRES`, set by scripts/build-windows-app.sh); without one the program has no icon.
+    let Some(windres) = std::env::var_os("WORKTRAIL_WINDRES") else {
+        println!("cargo:warning=WORKTRAIL_WINDRES is not set: the program is built without its icon");
         return;
     };
     let out = PathBuf::from(std::env::var_os("OUT_DIR").unwrap());

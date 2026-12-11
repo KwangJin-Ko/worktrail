@@ -2,10 +2,10 @@
 # Package plugin/ (the app plugin: curl hooks, HTTP MCP, skills; no program of its own) into
 # zip files under dist/.
 #
-#   dist/kjko-workspace-journal.zip
+#   dist/worktrail-journal.zip
 #       the plugin alone, for the Claude app (Customize > Plugins > Upload plugin) and for
 #       `claude --plugin-dir <zip>`. No top-level bin/ (the app refuses plugins with one).
-#   dist/kjko-workspace-journal-marketplace.zip
+#   dist/worktrail-journal-marketplace.zip
 #       the same plus .claude-plugin/marketplace.json, for the terminal route on a machine
 #       without this repository: unzip, then `claude plugin marketplace add <folder>`.
 #
@@ -15,7 +15,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SRC="$ROOT/plugin"
 DIST="$ROOT/dist"
-NAME="kjko-workspace-journal"
+NAME="worktrail-journal"
 
 [ -f "$SRC/.claude-plugin/plugin.json" ] || { echo "플러그인 폴더가 아닙니다: $SRC" >&2; exit 1; }
 if [ -e "$SRC/bin" ]; then
@@ -23,7 +23,7 @@ if [ -e "$SRC/bin" ]; then
   exit 1
 fi
 
-STAGE="$(mktemp -d "${TMPDIR:-/tmp}/kjko-plugin.XXXXXX")"
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/worktrail-plugin.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 mkdir -p "$STAGE/plugin" "$DIST"
 # Everything except editor and OS leftovers.
@@ -68,7 +68,7 @@ make_zip "$DIST/$NAME.zip" "$STAGE/plugin"
 # no secret did.
 if list_zip "$DIST/$NAME.zip" | grep -q '^bin/'; then echo "오류: zip 안에 bin/ 이 있습니다." >&2; exit 1; fi
 list_zip "$DIST/$NAME.zip" | grep -q '^\.claude-plugin/plugin\.json$' || { echo "오류: zip 에 .claude-plugin/plugin.json 이 없습니다." >&2; exit 1; }
-if grep -R -E -q 'kjko_[0-9a-f]{16,}' "$STAGE/plugin"; then echo "오류: 플러그인 파일에 토큰처럼 보이는 값이 있습니다." >&2; exit 1; fi
+if grep -R -E -q 'wt_[0-9a-f]{16,}' "$STAGE/plugin"; then echo "오류: 플러그인 파일에 토큰처럼 보이는 값이 있습니다." >&2; exit 1; fi
 
 echo "만들었습니다:"
 for z in "$DIST/$NAME.zip" "$DIST/$NAME-marketplace.zip"; do

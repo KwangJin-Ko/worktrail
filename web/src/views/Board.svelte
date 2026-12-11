@@ -24,8 +24,8 @@
     { value: 'page', label: BOARD_KIND_LABEL.page },
   ];
   const MOVE_TO: Record<WorkState, string> = { planning: '기획으로', todo: '대기로', doing: '진행 중으로', ops: '운영으로', done: '완료로', cancelled: '취소로' };
-  const COLLAPSED_KEY = 'kjko-workspace.board.collapsed';
-  const ALL_DONE_KEY = 'kjko-workspace.board.allDone';
+  const COLLAPSED_KEY = 'worktrail.board.collapsed';
+  const ALL_DONE_KEY = 'worktrail.board.allDone';
 
   function readStored<T>(key: string, fallback: T, ok: (v: unknown) => v is T): T {
     try {

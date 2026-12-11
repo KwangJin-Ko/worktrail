@@ -1,4 +1,4 @@
-//! `kjko-workspace-hook note "text"`: a hand-written journal entry for today (the `note` skill).
+//! `worktrail-hook note "text"`: a hand-written journal entry for today (the `note` skill).
 //!
 //! The note is posted to `POST /api/v1/items` as a manual entry. When the server cannot be
 //! reached it is kept in `<state>/notes-pending.jsonl` and sent by the next `flush --all`.
@@ -97,7 +97,7 @@ enum PostError {
 fn post(cfg: &Config, body: &Value) -> Result<(), PostError> {
     let (server, token) = cfg.endpoint().ok_or_else(|| {
         PostError::Later(
-            "서버 주소와 토큰이 설정되지 않았습니다 (kjko-workspace-hook login)".into(),
+            "서버 주소와 토큰이 설정되지 않았습니다 (worktrail-hook login)".into(),
         )
     })?;
     let url = format!("{}/api/v1/items", server.trim_end_matches('/'));

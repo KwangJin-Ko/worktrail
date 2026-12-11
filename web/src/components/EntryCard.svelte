@@ -365,7 +365,7 @@
             onchange={(v) => (draft = v)}
             onsave={() => save()}
             oncancel={cancelEdit}
-            storageKey="kjko-workspace.editor.entry"
+            storageKey="worktrail.editor.entry"
             ariaLabel="칸 본문"
             placeholder="무엇을 했는지 쓰세요. ## 제목, - 목록, [ ] 할 일처럼 입력하면 바로 서식이 됩니다."
             autofocus={!isNew}

@@ -1,10 +1,10 @@
 ---
-description: 오늘 kjko's workspace 업무일지에 직접 쓴 메모 한 칸을 추가합니다. 사용자가 "일지에 메모해 줘", "이거 오늘 일지에 적어 둬"라고 할 때 사용합니다.
+description: 오늘 worktrail 업무일지에 직접 쓴 메모 한 칸을 추가합니다. 사용자가 "일지에 메모해 줘", "이거 오늘 일지에 적어 둬"라고 할 때 사용합니다.
 argument-hint: "메모 내용"
-allowed-tools: Bash(kjko-workspace-hook note *)
+allowed-tools: Bash(worktrail-hook note *)
 ---
 
-사용자의 메모를 오늘 kjko's workspace 업무일지에 추가합니다.
+사용자의 메모를 오늘 worktrail 업무일지에 추가합니다.
 
 메모 내용: $ARGUMENTS
 
@@ -12,9 +12,9 @@ allowed-tools: Bash(kjko-workspace-hook note *)
 2. Bash 도구로 아래처럼 실행합니다. 따옴표나 특수문자가 깨지지 않도록 내용은 표준입력(heredoc)으로 넘깁니다. 첫 줄이 제목이 됩니다.
 
 ```bash
-kjko-workspace-hook note - <<'KJKO_NOTE'
+worktrail-hook note - <<'WORKTRAIL_NOTE'
 (메모 내용을 그대로)
-KJKO_NOTE
+WORKTRAIL_NOTE
 ```
 
 3. 출력된 결과를 한 줄로 알려 줍니다. 서버에 연결하지 못하면 메모는 로컬에 보관되고 다음 전송 때 일지에 추가됩니다.

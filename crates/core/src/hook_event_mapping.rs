@@ -1,7 +1,7 @@
 //! Claude Code hook input (the JSON a hook receives) -> contract event payloads (design 7.2,
 //! `docs/api-v1.md`).
 //!
-//! Two callers share this module: the native capture client (`kjko-workspace-hook`), which
+//! Two callers share this module: the native capture client (`worktrail-hook`), which
 //! maps on the laptop and adds git facts it reads locally, and the server's raw hook ingest
 //! (`POST /api/v1/ingest/claude-code/hook`), which receives the unmodified hook input from a
 //! `curl` hook and maps it there.

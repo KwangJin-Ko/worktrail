@@ -1,5 +1,5 @@
 {
-  "description": "kjko's workspace 업무일지: 훅 입력을 그대로 서버에 보냅니다 (curl). 무엇을 기록할지는 서버가 정합니다.",
+  "description": "worktrail 업무일지: 훅 입력을 그대로 서버에 보냅니다 (curl). 무엇을 기록할지는 서버가 정합니다.",
   "hooks": {
     "SessionStart": [
       {
@@ -22,7 +22,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -53,7 +53,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -86,7 +86,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -119,7 +119,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -151,7 +151,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -183,7 +183,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"
@@ -214,7 +214,7 @@
               "--header",
               "Authorization: Bearer ${user_config.server_token}",
               "--header",
-              "X-Kjko-Project-Dir: ${CLAUDE_PROJECT_DIR}",
+              "X-Worktrail-Project-Dir: ${CLAUDE_PROJECT_DIR}",
               "--data-binary",
               "@-",
               "${user_config.server_url}/api/v1/ingest/claude-code/hook"

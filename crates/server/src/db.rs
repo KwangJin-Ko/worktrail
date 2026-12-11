@@ -54,7 +54,7 @@ mod private_files {
             // An existing directory is the owner's to arrange; say so once per start.
             if meta.permissions().mode() & 0o077 != 0 {
                 eprintln!(
-                    "kjko-workspace: {} 은(는) 다른 사용자도 열 수 있습니다. `chmod 700 {}` 을 권장합니다.",
+                    "worktrail: {} 은(는) 다른 사용자도 열 수 있습니다. `chmod 700 {}` 을 권장합니다.",
                     dir.display(),
                     dir.display()
                 );
@@ -124,7 +124,7 @@ impl Db {
     }
 
     /// Start a write transaction. `BEGIN IMMEDIATE` takes the write lock up front, so a
-    /// concurrent CLI process (`kjko-workspace seed-demo` while the server runs) waits instead of failing.
+    /// concurrent CLI process (`worktrail seed-demo` while the server runs) waits instead of failing.
     pub async fn begin(&self) -> Result<Transaction<'static, Sqlite>, sqlx::Error> {
         self.w.begin_with("BEGIN IMMEDIATE").await
     }

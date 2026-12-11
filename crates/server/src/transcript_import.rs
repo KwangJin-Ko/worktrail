@@ -58,7 +58,7 @@ pub const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
 /// How close a live event must be to make an imported one of the same kind redundant.
 pub const NEAR_MS: i64 = 5 * 60 * 1000;
 
-pub const TICKET_PREFIX: &str = "kjkoimp_";
+pub const TICKET_PREFIX: &str = "wtimp_";
 pub const TICKET_TTL_MS: i64 = 15 * 60 * 1000;
 
 // ---------------------------------------------------------------------------------------

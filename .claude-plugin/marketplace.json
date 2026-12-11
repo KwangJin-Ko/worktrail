@@ -1,14 +1,14 @@
 {
-  "name": "kjko-workspace",
-  "description": "kjko's workspace 업무일지 플러그인: Claude Code 작업을 내 kjko's workspace 서버의 업무일지에 기록합니다.",
+  "name": "worktrail",
+  "description": "worktrail 업무일지 플러그인: Claude Code 작업을 내 worktrail 서버의 업무일지에 기록합니다.",
   "owner": {
     "name": "kjko"
   },
   "plugins": [
     {
-      "name": "kjko-workspace-journal",
+      "name": "worktrail-journal",
       "source": "./plugin",
-      "description": "Claude Code 작업을 kjko's workspace 업무일지에 자동으로 기록합니다."
+      "description": "Claude Code 작업을 worktrail 업무일지에 자동으로 기록합니다."
     }
   ]
 }

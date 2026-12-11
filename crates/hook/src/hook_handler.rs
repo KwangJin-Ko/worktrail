@@ -1,4 +1,4 @@
-//! `kjko-workspace-hook hook <Event>`: the path Claude Code runs on every hook event.
+//! `worktrail-hook hook <Event>`: the path Claude Code runs on every hook event.
 //!
 //! Order of work, cheapest first:
 //! 1. parse stdin (tolerantly), find the event name;
@@ -402,7 +402,7 @@ mod tests {
         fn login(&self) {
             let cfg = Config {
                 server: Some("http://127.0.0.1:9".into()),
-                token: Some("kjko_test".into()),
+                token: Some("wt_test".into()),
                 ..Default::default()
             };
             cfg.save(&self.dirs).unwrap();
@@ -780,7 +780,7 @@ mod tests {
             v["systemMessage"]
                 .as_str()
                 .unwrap()
-                .contains("/kjko-workspace-journal:wrap")
+                .contains("/worktrail-journal:wrap")
         );
         set("auto", "block");
         let v: Value = serde_json::from_str(&edit_and_stop(&f, "block").unwrap()).unwrap();

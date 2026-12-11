@@ -1,3 +1,3 @@
 # The binary is built and copied here by scripts/install-plugin.sh.
-bin/kjko-workspace-hook
-bin/kjko-workspace-hook.exe
+bin/worktrail-hook
+bin/worktrail-hook.exe

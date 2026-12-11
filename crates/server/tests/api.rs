@@ -226,12 +226,12 @@ async fn auth_required_everywhere_except_login() {
             "/api/v1/me",
             None,
             Auth::None,
-            &[("authorization", "Bearer kjko_wrong")],
+            &[("authorization", "Bearer wt_wrong")],
         )
         .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     let r = t
-        .send(Method::GET, "/api/v1/me", None, Auth::None, &[("cookie", "kjko_session=deadbeef")])
+        .send(Method::GET, "/api/v1/me", None, Auth::None, &[("cookie", "worktrail_session=deadbeef")])
         .await;
     assert_eq!(r.status, StatusCode::UNAUTHORIZED);
     // With a session, an unknown API route is a JSON 404.
@@ -283,9 +283,9 @@ async fn login_logout_and_me() {
     assert_eq!(ok.status, StatusCode::OK);
     assert_eq!(ok.body, json!({"username": USER}));
     let cookie = ok.headers.get("set-cookie").unwrap().to_str().unwrap();
-    assert!(cookie.starts_with("kjko_session="));
+    assert!(cookie.starts_with("worktrail_session="));
     assert!(cookie.contains("HttpOnly") && cookie.contains("SameSite=Lax") && cookie.contains("Path=/"));
-    assert!(!cookie.contains("Secure"), "Secure must be off unless KJKO_COOKIE_SECURE=true");
+    assert!(!cookie.contains("Secure"), "Secure must be off unless WORKTRAIL_COOKIE_SECURE=true");
 
     let me = t.get("/api/v1/me").await;
     assert_eq!(me.status, StatusCode::OK);
@@ -3889,7 +3889,7 @@ async fn the_desktop_app_and_its_update_list_are_handed_out_without_a_login() {
     assert_eq!(list["version"], "0.2.0");
     assert_eq!(list["file"], made.file);
 
-    for name in [made.file.as_str(), "kjko-workspace-app.exe"] {
+    for name in [made.file.as_str(), "worktrail-app.exe"] {
         let resp = t.app.clone().oneshot(get(&format!("/app/{name}"))).await.unwrap();
         assert_eq!(resp.status(), StatusCode::OK, "{name}");
         assert!(resp.headers()["content-disposition"].to_str().unwrap().contains(name));

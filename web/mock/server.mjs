@@ -1,5 +1,5 @@
 // In-memory mock of docs/api-v1.md for UI development and screenshots.
-// Enabled with KJKO_MOCK=1 (see vite.config.ts). Nothing here ships in the build.
+// Enabled with WORKTRAIL_MOCK=1 (see vite.config.ts). Nothing here ships in the build.
 // All sample content carries the tag "샘플". State resets when the dev server restarts.
 // Shapes follow the real server (crates/server): millisecond timestamps, ItemLite lists, result.date,
 // subtree delete/restore, one day note per date. Keep it that way when the contract changes.
@@ -127,7 +127,7 @@ function buildState(today, SMALL = false) {
       '',
       '## 단계',
       '',
-      '1. **M1 수집 먼저** — `kjko-workspace-hook`, 로컬 보관함, 가리기',
+      '1. **M1 수집 먼저** — `worktrail-hook`, 로컬 보관함, 가리기',
       '2. **M2 서버 + 일지 + 검색** — 매일 쓸 수 있는 첫 단계',
       '3. **M3 자동 서술** — `journal_note`, 합치기',
       '',
@@ -368,7 +368,7 @@ function buildState(today, SMALL = false) {
     }),
   });
   for (const [off, title, a, b, work_state = null] of [
-    [-3, 'kjko-workspace-hook 보관함 파일 잠금', '13:00', '15:40'],
+    [-3, 'worktrail-hook 보관함 파일 잠금', '13:00', '15:40'],
     [-4, '비밀값 가리기 패턴 정리', '09:30', '11:10', 'todo'],
     [-4, '훅 지연 측정', '14:00', '14:50', 'cancelled'],
     [-7, '플러그인 포장과 enable 명령', '10:00', '12:20'],
@@ -544,7 +544,7 @@ function sameValue(key, a, b) {
 }
 
 export function createMockHandler(opts = {}) {
-  const today = opts.today ?? process.env.KJKO_MOCK_TODAY ?? journalDateOf(Date.now());
+  const today = opts.today ?? process.env.WORKTRAIL_MOCK_TODAY ?? journalDateOf(Date.now());
   const state = buildState(today, opts.small === true);
   const { items, links, revisions } = state;
   const live = () => [...items.values()].filter((i) => !i.deleted_at);
@@ -722,7 +722,7 @@ export function createMockHandler(opts = {}) {
     const method = req.method ?? 'GET';
     const q = url.searchParams;
     const seg = path.split('/').filter(Boolean).map(decodeURIComponent);
-    const authed = /(?:^|;\s*)kjko_mock=1/.test(req.headers.cookie ?? '');
+    const authed = /(?:^|;\s*)wt_mock=1/.test(req.headers.cookie ?? '');
 
     // ---- auth ----
     if (path === '/auth/login' && method === 'POST') {
@@ -730,12 +730,12 @@ export function createMockHandler(opts = {}) {
       if (!body?.username || !body?.password || body.password === 'wrong') {
         return err(res, 401, 'invalid_credentials', 'invalid credentials');
       }
-      res.setHeader('Set-Cookie', 'kjko_mock=1; Path=/; HttpOnly; SameSite=Lax');
+      res.setHeader('Set-Cookie', 'wt_mock=1; Path=/; HttpOnly; SameSite=Lax');
       return send(res, 200, { username: String(body.username) });
     }
     if (!authed) return err(res, 401, 'unauthorized', 'login required');
     if (path === '/auth/logout' && method === 'POST') {
-      res.setHeader('Set-Cookie', 'kjko_mock=; Path=/; Max-Age=0');
+      res.setHeader('Set-Cookie', 'wt_mock=; Path=/; Max-Age=0');
       return send(res, 204);
     }
     if (path === '/me' && method === 'GET') {

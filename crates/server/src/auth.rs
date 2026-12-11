@@ -19,7 +19,14 @@ use sha2::{Digest, Sha256};
 use workspace_core::time::{fmt_ts, now_ms};
 
 /// Name of the session cookie.
-pub const COOKIE_NAME: &str = "kjko_session";
+pub const COOKIE_NAME: &str = "worktrail_session";
+/// The cookie's name before the project was renamed: still read, so that a login made then
+/// lasts until it runs out.
+const EARLIER_COOKIE_NAME: &str = "kjko_session";
+
+fn login_cookie_value(headers: &HeaderMap) -> Option<&str> {
+    cookie_value(headers, COOKIE_NAME).or_else(|| cookie_value(headers, EARLIER_COOKIE_NAME))
+}
 /// Lifetime of a browser session.
 pub const SESSION_DAYS: i64 = 90;
 const DAY_MS: i64 = 24 * 60 * 60 * 1000;
@@ -104,7 +111,7 @@ pub async fn current_username(db: &Db) -> Option<String> {
 
 /// Create an API token and return it. Only its SHA-256 is stored, so it cannot be shown again.
 pub async fn create_token(db: &Db, name: &str) -> Result<String, sqlx::Error> {
-    let token = format!("kjko_{}", random_hex(24));
+    let token = format!("wt_{}", random_hex(24));
     sqlx::query("INSERT INTO api_token (name, token_hash, created_at) VALUES (?1, ?2, ?3)")
         .bind(name)
         .bind(sha256_hex(token.as_bytes()))
@@ -187,7 +194,7 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, ApiJson(bo
         .fetch_optional(&state.db.r)
         .await?;
     let Some((username, hash)) = row else {
-        eprintln!("kjko-workspace: login refused: no account yet. Run `kjko-workspace set-password` first.");
+        eprintln!("worktrail: login refused: no account yet. Run `worktrail set-password` first.");
         return Err(ApiError::InvalidCredentials);
     };
     let password = body.password;
@@ -223,7 +230,7 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, ApiJson(bo
 
 /// `POST /api/v1/auth/logout`
 pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> ApiResult<Response> {
-    if let Some(value) = cookie_value(&headers, COOKIE_NAME) {
+    if let Some(value) = login_cookie_value(&headers) {
         sqlx::query("DELETE FROM session WHERE id_hash = ?1")
             .bind(sha256_hex(value.as_bytes()))
             .execute(&state.db.w)
@@ -288,7 +295,7 @@ pub async fn require_auth(State(state): State<AppState>, mut req: Request, next:
         };
     }
 
-    let Some(value) = cookie_value(headers, COOKIE_NAME) else {
+    let Some(value) = login_cookie_value(headers) else {
         return ApiError::Unauthorized.into_response();
     };
     let found: Result<Option<i64>, _> = sqlx::query_scalar("SELECT 1 FROM session WHERE id_hash = ?1 AND expires_at > ?2")
@@ -346,12 +353,12 @@ mod tests {
     #[test]
     fn cookie_and_bearer_parsing() {
         let h = headers(&[
-            ("cookie", "theme=dark; kjko_session=abc123; other=1"),
-            ("authorization", "Bearer kjko_tok"),
+            ("cookie", "theme=dark; worktrail_session=abc123; other=1"),
+            ("authorization", "Bearer wt_tok"),
         ]);
         assert_eq!(cookie_value(&h, COOKIE_NAME), Some("abc123"));
         assert_eq!(cookie_value(&h, "missing"), None);
-        assert_eq!(bearer_token(&h), Some("kjko_tok"));
+        assert_eq!(bearer_token(&h), Some("wt_tok"));
         assert_eq!(bearer_token(&headers(&[("authorization", "Basic abc")])), None);
         assert_eq!(bearer_token(&headers(&[("authorization", "bearer   ")])), None);
     }

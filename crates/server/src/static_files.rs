@@ -1,6 +1,6 @@
 //! Static files and SPA fallback.
 //!
-//! Files come from `KJKO_WEB_DIR` when set, otherwise from the copy of `web/dist` embedded
+//! Files come from `WORKTRAIL_WEB_DIR` when set, otherwise from the copy of `web/dist` embedded
 //! at compile time (see `build.rs`). Anything that is not a file gets `index.html` so the
 //! client-side router can handle it. Unknown `/api/...` paths get a JSON 404 instead.
 
@@ -20,17 +20,17 @@ const FALLBACK_HTML: &str = r#"<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kjko's workspace</title>
+<title>worktrail</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 4rem auto; padding: 0 1rem; line-height: 1.6; color: #222; }
   code { background: #f1f1f1; padding: 0.1rem 0.3rem; border-radius: 3px; }
 </style>
 </head>
 <body>
-<h1>kjko's workspace 서버가 실행 중입니다</h1>
+<h1>worktrail 서버가 실행 중입니다</h1>
 <p>화면(UI)이 아직 빌드되지 않아 이 대체 페이지가 보입니다.</p>
 <p><code>web</code> 폴더에서 <code>npm install &amp;&amp; npm run build</code> 를 실행한 뒤 서버를 다시 빌드하거나,
-환경 변수 <code>KJKO_WEB_DIR</code> 에 빌드된 폴더(<code>web/dist</code>)를 지정해 서버를 다시 시작하세요.</p>
+환경 변수 <code>WORKTRAIL_WEB_DIR</code> 에 빌드된 폴더(<code>web/dist</code>)를 지정해 서버를 다시 시작하세요.</p>
 <p>API는 <code>/api/v1</code> 아래에서 동작합니다.</p>
 </body>
 </html>

@@ -1,7 +1,7 @@
-//! Shared model and logic for kjko's workspace.
+//! Shared model and logic for worktrail.
 //!
 //! This crate is deliberately dependency-light (no async runtime, no database, no HTTP)
-//! because the tiny `kjko-workspace-hook` binary links it and must start in milliseconds.
+//! because the tiny `worktrail-hook` binary links it and must start in milliseconds.
 //!
 //! Modules:
 //! - [`model`]: wire types of `docs/api-v1.md` (Item, Facts, Link, ingest events).

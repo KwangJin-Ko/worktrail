@@ -1,13 +1,13 @@
 <script lang="ts">
   // "앱 받기" at the bottom right: shown in a browser on Windows while the server has an app to
-  // hand out. Not inside the app itself (it marks its pages with `window.kjkoApp`).
+  // hand out. Not inside the app itself (it marks its pages with `window.worktrailApp`).
   import { onMount } from 'svelte';
 
-  const HIDE_KEY = 'kjko-workspace.app-download.hidden';
+  const HIDE_KEY = 'worktrail.app-download.hidden';
   let version = $state<string | null>(null);
   let hidden = $state(false);
 
-  const inApp = (): boolean => typeof (window as { kjkoApp?: unknown }).kjkoApp !== 'undefined';
+  const inApp = (): boolean => typeof (window as { worktrailApp?: unknown }).worktrailApp !== 'undefined';
   const onWindows = (): boolean => /Windows/i.test(navigator.userAgent);
 
   onMount(() => {
@@ -39,7 +39,7 @@
 
 {#if version && !hidden}
   <div class="app-download">
-    <a href="/app/kjko-workspace-app.exe" download title="윈도우 앱 {version} 내려받기">
+    <a href="/app/worktrail-app.exe" download title="윈도우 앱 {version} 내려받기">
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"
         ><path d="M8 2v8m0 0-3-3m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg
       >

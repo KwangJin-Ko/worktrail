@@ -2,9 +2,9 @@
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// Server opened when nothing was chosen yet: set at build time with `KJKO_APP_SERVER`, for a
+/// Server opened when nothing was chosen yet: set at build time with `WORKTRAIL_APP_SERVER`, for a
 /// build handed out by one server. Without it the app asks for the address at its first start.
-pub const DEFAULT_SERVER: Option<&str> = option_env!("KJKO_APP_SERVER");
+pub const DEFAULT_SERVER: Option<&str> = option_env!("WORKTRAIL_APP_SERVER");
 
 #[derive(Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
@@ -13,13 +13,13 @@ pub struct Settings {
 }
 
 fn env_dir(name: &str) -> PathBuf {
-    std::env::var_os(name).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("kjko-workspace")
+    std::env::var_os(name).map(PathBuf::from).unwrap_or_else(std::env::temp_dir).join("worktrail")
 }
-/// Settings: `%APPDATA%\kjko-workspace`.
+/// Settings: `%APPDATA%\worktrail`.
 pub fn config_dir() -> PathBuf {
     env_dir("APPDATA")
 }
-/// Browser data (the login), the log and downloads in progress: `%LOCALAPPDATA%\kjko-workspace`.
+/// Browser data (the login), the log and downloads in progress: `%LOCALAPPDATA%\worktrail`.
 pub fn local_dir() -> PathBuf {
     env_dir("LOCALAPPDATA")
 }
@@ -50,7 +50,7 @@ impl Settings {
     }
 }
 
-/// One line into `%LOCALAPPDATA%\kjko-workspace\app.log` (there is no console to print to).
+/// One line into `%LOCALAPPDATA%\worktrail\app.log` (there is no console to print to).
 pub fn log(line: &str) {
     use std::io::Write;
     let dir = local_dir();

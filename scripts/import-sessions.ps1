@@ -1,20 +1,20 @@
 <#
 .SYNOPSIS
-  Import past Claude Code sessions into kjko's workspace (Windows PowerShell 5.1 or later).
+  Import past Claude Code sessions into worktrail (Windows PowerShell 5.1 or later).
 
 .DESCRIPTION
   Uploads the session transcripts Claude Code keeps on this machine to
   POST /api/v1/ingest/claude-code/transcript, so the journal entries land on the days the
   work really happened. Safe to run again: the server stores each event once.
 
-  The token is read from the KJKO_TOKEN environment variable, or from the first line of
+  The token is read from the WORKTRAIL_TOKEN environment variable, or from the first line of
   standard input with -TokenStdin. It is never taken from the command line.
 
 .EXAMPLE
-  $env:KJKO_TOKEN = Read-Host "token"; .\import-sessions.ps1 -Server http://192.0.2.10:8787 -All
+  $env:WORKTRAIL_TOKEN = Read-Host "token"; .\import-sessions.ps1 -Server http://192.0.2.10:8787 -All
 
 .EXAMPLE
-  $env:KJKO_TOKEN = "kjko_..."; .\import-sessions.ps1 -Server http://192.0.2.10:8787 -Project C:\work\shop-api -WithSubagents
+  $env:WORKTRAIL_TOKEN = "wt_..."; .\import-sessions.ps1 -Server http://192.0.2.10:8787 -Project C:\work\shop-api -WithSubagents
 #>
 [CmdletBinding()]
 param(
@@ -33,10 +33,10 @@ $ErrorActionPreference = "Stop"
 if ($All -and $Project) { Write-Error "-All 과 -Project 는 함께 쓸 수 없습니다."; exit 2 }
 if (-not $All -and -not $Project) { Write-Error "-All 또는 -Project <폴더> 중 하나가 필요합니다."; exit 2 }
 
-$token = $env:KJKO_TOKEN
+$token = $env:WORKTRAIL_TOKEN
 if ($TokenStdin) { $token = [Console]::In.ReadLine() }
 if ($token) { $token = $token.Trim() }
-if (-not $token) { Write-Error "토큰이 없습니다. KJKO_TOKEN 환경 변수에 넣거나 -TokenStdin 으로 넘기세요."; exit 2 }
+if (-not $token) { Write-Error "토큰이 없습니다. WORKTRAIL_TOKEN 환경 변수에 넣거나 -TokenStdin 으로 넘기세요."; exit 2 }
 
 if (-not $ConfigDir) {
   if ($env:CLAUDE_CONFIG_DIR) { $ConfigDir = $env:CLAUDE_CONFIG_DIR } else { $ConfigDir = Join-Path $HOME ".claude" }

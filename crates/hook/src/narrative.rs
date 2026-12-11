@@ -105,8 +105,8 @@ pub fn request_text(session_id: &str, activity: &Activity) -> String {
     let work = work_text(activity);
     if activity.narratives == 0 {
         format!(
-            "kjko's workspace 업무일지: 이 세션에 {work}이 기록되었고 서술 기록은 아직 없습니다. \
-             이 프로젝트의 주인은 kjko-workspace-journal 플러그인으로 작업 일지를 자동 작성하도록 설정해 두었습니다(narrative.mode=auto). \
+            "worktrail 업무일지: 이 세션에 {work}이 기록되었고 서술 기록은 아직 없습니다. \
+             이 프로젝트의 주인은 worktrail-journal 플러그인으로 작업 일지를 자동 작성하도록 설정해 두었습니다(narrative.mode=auto). \
              마치기 전에 `{tool}` 도구를 한 번 호출해 이번 작업을 기록해 주세요. \
              summary는 한 문장, done은 의미 있는 결과 단위로, decisions에는 최종 선택과 그 이유, \
              tests_note에는 테스트 결과, remaining에는 남은 일을 한국어로 적습니다. \
@@ -115,7 +115,7 @@ pub fn request_text(session_id: &str, activity: &Activity) -> String {
         )
     } else {
         format!(
-            "kjko's workspace 업무일지: 마지막 서술 기록 이후 {work}이 새로 기록되었습니다. \
+            "worktrail 업무일지: 마지막 서술 기록 이후 {work}이 새로 기록되었습니다. \
              마치기 전에 `{tool}` 도구를 한 번 더 호출해 일지를 갱신해 주세요. \
              summary와 remaining은 세션 전체 기준으로 다시 쓰고, done과 decisions에는 새로 생긴 것만 넣으면 됩니다(기존 항목과 합쳐집니다). \
              session_id 인자에는 \"{session_id}\"를 넣습니다. 도구를 호출한 뒤에는 따로 설명을 덧붙이지 않아도 됩니다."
@@ -126,7 +126,7 @@ pub fn request_text(session_id: &str, activity: &Activity) -> String {
 /// Hint shown to the owner in `nudge` mode.
 pub fn nudge_text(activity: &Activity) -> String {
     format!(
-        "kjko's workspace: 이 세션에 {}이 기록되었지만 서술이 {}. \"진행 내용 정리해서 적어줘\" 라고 말하거나 `/{}:wrap` 으로 일지를 정리할 수 있습니다.",
+        "worktrail: 이 세션에 {}이 기록되었지만 서술이 {}. \"진행 내용 정리해서 적어줘\" 라고 말하거나 `/{}:wrap` 으로 일지를 정리할 수 있습니다.",
         work_text(activity),
         if activity.narratives == 0 {
             "아직 없습니다"
@@ -185,7 +185,7 @@ mod tests {
         let text = out["hookSpecificOutput"]["additionalContext"]
             .as_str()
             .unwrap();
-        assert!(text.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note"));
+        assert!(text.contains("mcp__plugin_worktrail-journal_journal__journal_note"));
         assert!(text.contains("\"sess-1\""));
         for phrase in REQUEST_EXAMPLES {
             assert!(text.contains(phrase), "{phrase}");
@@ -370,7 +370,7 @@ mod tests {
         let text = out["hookSpecificOutput"]["additionalContext"]
             .as_str()
             .unwrap();
-        assert!(text.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note"));
+        assert!(text.contains("mcp__plugin_worktrail-journal_journal__journal_note"));
         assert!(text.contains("\"sess-1\""));
         assert!(text.contains("파일 수정 3건, 테스트 실행 2건"));
         assert!(
@@ -388,7 +388,7 @@ mod tests {
             out["systemMessage"]
                 .as_str()
                 .unwrap()
-                .contains("/kjko-workspace-journal:wrap")
+                .contains("/worktrail-journal:wrap")
         );
         assert!(out.get("hookSpecificOutput").is_none() && out.get("decision").is_none());
 

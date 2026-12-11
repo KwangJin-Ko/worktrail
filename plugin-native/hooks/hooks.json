@@ -1,12 +1,12 @@
 {
-  "description": "kjko's workspace 업무일지: 세션 이벤트를 로컬 보관함에 기록합니다. kjko-workspace-hook enable 을 실행하지 않은 프로젝트에서는 아무것도 하지 않고 바로 끝납니다.",
+  "description": "worktrail 업무일지: 세션 이벤트를 로컬 보관함에 기록합니다. worktrail-hook enable 을 실행하지 않은 프로젝트에서는 아무것도 하지 않고 바로 끝납니다.",
   "hooks": {
     "SessionStart": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "SessionStart"],
             "timeout": 10
           }
@@ -18,7 +18,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "UserPromptSubmit"],
             "timeout": 5
           }
@@ -31,7 +31,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "PostToolUse"],
             "timeout": 5
           }
@@ -44,7 +44,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "PostToolUseFailure"],
             "timeout": 5
           }
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "PreCompact"],
             "timeout": 5
           }
@@ -68,7 +68,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "Stop"],
             "timeout": 10
           }
@@ -80,7 +80,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
             "args": ["hook", "SessionEnd"],
             "timeout": 5
           }

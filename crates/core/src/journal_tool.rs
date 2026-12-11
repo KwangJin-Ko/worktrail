@@ -1,7 +1,7 @@
 //! The `journal_note` tool and the words that tell Claude about it.
 //!
 //! Two MCP servers expose the same tool: the stdio server inside the native capture client
-//! (`kjko-workspace-hook mcp`, writes to the local outbox) and the server's own `/mcp`
+//! (`worktrail-hook mcp`, writes to the local outbox) and the server's own `/mcp`
 //! endpoint (Streamable HTTP, writes straight to the database). This module holds what
 //! must be identical in both: the names, the input schema, how arguments are cleaned into
 //! the contract's `narrative` payload, the protocol revisions spoken, and the few lines of
@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 /// Claude Code exposes: `mcp__plugin_<plugin>_<server>__<tool>`. The native plugin and the
 /// app plugin use the same names, so the hint, the skills and permission rules are the
 /// same whichever one is installed.
-pub const PLUGIN_NAME: &str = "kjko-workspace-journal";
+pub const PLUGIN_NAME: &str = "worktrail-journal";
 pub const MCP_SERVER_NAME: &str = "journal";
 pub const MCP_TOOL_NAME: &str = "journal_note";
 
@@ -75,7 +75,7 @@ pub fn session_hint(stop_hook_asks: bool, session_id: &str) -> String {
         )
     };
     format!(
-        "kjko's workspace 업무일지: 이 프로젝트의 Claude Code 세션은 {PLUGIN_NAME} 플러그인이 업무일지로 기록합니다. \
+        "worktrail 업무일지: 이 프로젝트의 Claude Code 세션은 {PLUGIN_NAME} 플러그인이 업무일지로 기록합니다. \
          프롬프트, 수정한 파일, 실행한 명령, 테스트 결과, 커밋 같은 사실은 훅이 자동으로 남기므로 따로 할 일이 없습니다. \
          작업 서술(요약, 한 일, 최종 선택과 이유, 테스트, 남은 일)은 `{tool}` 도구로 기록합니다. {when} \
          호출할 때는 마지막 한 단계가 아니라 이 세션에서 지금까지 한 작업 전체를 한국어로 정리합니다: \
@@ -110,7 +110,7 @@ pub fn journal_note_definition(description: &str, session_id_required: bool) -> 
     };
     json!({
         "name": MCP_TOOL_NAME,
-        "title": "kjko's workspace 업무일지 서술 기록",
+        "title": "worktrail 업무일지 서술 기록",
         "description": description,
         "inputSchema": {
             "type": "object",
@@ -214,7 +214,7 @@ mod tests {
         assert_eq!(out["hookSpecificOutput"]["hookEventName"], "SessionStart");
         assert_eq!(out.as_object().unwrap().len(), 1, "nothing but the context");
         let text = out["hookSpecificOutput"]["additionalContext"].as_str().unwrap();
-        assert!(text.contains("mcp__plugin_kjko-workspace-journal_journal__journal_note"));
+        assert!(text.contains("mcp__plugin_worktrail-journal_journal__journal_note"));
         assert!(text.contains("\"sess-1\""));
         for phrase in REQUEST_EXAMPLES {
             assert!(text.contains(phrase), "{phrase}");

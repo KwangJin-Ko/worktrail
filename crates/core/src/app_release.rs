@@ -45,7 +45,7 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 /// What is signed: the version belongs to it, so an old file cannot be passed off as a new one.
 fn signed_text(version: &str, sha256: &str) -> String {
-    format!("kjko-workspace-app\n{version}\n{sha256}")
+    format!("worktrail-app\n{version}\n{sha256}")
 }
 
 pub fn public_key(secret: &[u8; 32]) -> String {

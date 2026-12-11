@@ -338,7 +338,7 @@ mod tests {
             "[Request interrupted by user for tool use]",
             "/model claude-opus-5-5",
             "/clear",
-            "/kjko-workspace-journal:import",
+            "/worktrail-journal:import",
             "  /compact 요약만 남겨",
         ] {
             assert_eq!(classify_prompt(text), Harness, "{text}");

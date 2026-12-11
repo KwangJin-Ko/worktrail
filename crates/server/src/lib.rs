@@ -1,4 +1,4 @@
-//! kjko-workspace server: HTTP API (`docs/api-v1.md`), SQLite storage and CLI commands.
+//! worktrail server: HTTP API (`docs/api-v1.md`), SQLite storage and CLI commands.
 
 pub mod app_updates;
 pub mod auth;

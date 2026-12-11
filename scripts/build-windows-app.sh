@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Windows app (kjko-workspace-app.exe) on this PC and, with --publish, puts it into
+# Builds the Windows app (worktrail-app.exe) on this PC and, with --publish, puts it into
 # the server's app folder so that running apps fetch it.
 #
 #   scripts/build-windows-app.sh                      build only
@@ -17,22 +17,22 @@ TARGET=x86_64-pc-windows-gnullvm
 export CARGO_TARGET_X86_64_PC_WINDOWS_GNULLVM_LINKER="$M/x86_64-w64-mingw32-clang"
 export CC_x86_64_pc_windows_gnullvm="$M/x86_64-w64-mingw32-clang"
 export AR_x86_64_pc_windows_gnullvm="$M/llvm-ar"
-export KJKO_WINDRES="$M/x86_64-w64-mingw32-windres"
+export WORKTRAIL_WINDRES="$M/x86_64-w64-mingw32-windres"
 
-SERVER_BIN="${KJKO_SERVER_BIN:-data/bin/kjko-workspace}"
-export KJKO_DATA_DIR="${KJKO_DATA_DIR:-$PWD/data/db}"
+SERVER_BIN="${WORKTRAIL_SERVER_BIN:-data/bin/worktrail}"
+export WORKTRAIL_DATA_DIR="${WORKTRAIL_DATA_DIR:-$PWD/data/db}"
 # The app only takes updates signed by this server's key.
-KJKO_APP_PUBKEY="$("$SERVER_BIN" app key)"
-export KJKO_APP_PUBKEY
+WORKTRAIL_APP_PUBKEY="$("$SERVER_BIN" app key)"
+export WORKTRAIL_APP_PUBKEY
 # Optional: the address the app opens before one was chosen (e.g. https://workspace.example.com).
 # Without it the app asks at its first start. scripts/local.env (not in the repository) may set it.
 [ -f scripts/local.env ] && . scripts/local.env
-if [ -n "${KJKO_APP_SERVER:-}" ]; then export KJKO_APP_SERVER; else unset KJKO_APP_SERVER; fi
+if [ -n "${WORKTRAIL_APP_SERVER:-}" ]; then export WORKTRAIL_APP_SERVER; else unset WORKTRAIL_APP_SERVER; fi
 
 cargo build --release -p workspace-desktop --target "$TARGET"
-EXE="target/$TARGET/release/kjko-workspace-app.exe"
+EXE="target/$TARGET/release/worktrail-app.exe"
 VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' crates/desktop/Cargo.toml | head -1)"
-echo "built $EXE ($(stat -c %s "$EXE") bytes), version $VERSION, server ${KJKO_APP_SERVER:-(asked at first start)}"
+echo "built $EXE ($(stat -c %s "$EXE") bytes), version $VERSION, server ${WORKTRAIL_APP_SERVER:-(asked at first start)}"
 
 if [ "${1:-}" = "--publish" ]; then
   "$SERVER_BIN" app publish "$EXE" --version "$VERSION" ${2:+--notes "$2"}

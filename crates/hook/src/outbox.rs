@@ -309,7 +309,7 @@ impl Outbox {
 }
 
 // ---------------------------------------------------------------------------------------
-// Pause markers (`kjko-workspace-hook pause`)
+// Pause markers (`worktrail-hook pause`)
 // ---------------------------------------------------------------------------------------
 
 fn pause_marker(dirs: &Dirs, session_id: &str) -> Option<PathBuf> {
@@ -341,10 +341,10 @@ pub fn set_paused(dirs: &Dirs, session_id: &str, paused: bool) -> std::io::Resul
 pub(crate) mod testutil {
     use super::*;
 
-    /// A fresh scratch folder for one test. `KJKO_TEST_SCRATCH` chooses the base; the
+    /// A fresh scratch folder for one test. `WORKTRAIL_TEST_SCRATCH` chooses the base; the
     /// default is inside the cargo target folder, never the home folder.
     pub fn scratch(name: &str) -> PathBuf {
-        let base = std::env::var_os("KJKO_TEST_SCRATCH")
+        let base = std::env::var_os("WORKTRAIL_TEST_SCRATCH")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/tmp/workspace-hook-unit")

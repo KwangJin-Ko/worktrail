@@ -71,13 +71,13 @@ impl std::fmt::Display for FlushError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             FlushError::NotConfigured => {
-                f.write_str("서버 주소와 토큰이 설정되지 않았습니다 (kjko-workspace-hook login)")
+                f.write_str("서버 주소와 토큰이 설정되지 않았습니다 (worktrail-hook login)")
             }
             FlushError::Busy => f.write_str("다른 전송이 이 세션을 처리하는 중입니다"),
             FlushError::Unreachable(e) => write!(f, "서버에 연결하지 못했습니다: {e}"),
             FlushError::Refused { status, body } => {
                 let hint = if *status == 401 {
-                    " (토큰이 거부되었습니다. kjko-workspace-hook login 으로 다시 설정하세요)"
+                    " (토큰이 거부되었습니다. worktrail-hook login 으로 다시 설정하세요)"
                 } else {
                     ""
                 };
@@ -85,7 +85,7 @@ impl std::fmt::Display for FlushError {
             }
             FlushError::NotConfirmed(body) => write!(
                 f,
-                "서버가 200으로 답했지만 kjko's workspace 의 응답이 아닙니다. 서버 주소를 확인하세요: {body}"
+                "서버가 200으로 답했지만 worktrail 의 응답이 아닙니다. 서버 주소를 확인하세요: {body}"
             ),
             FlushError::Local(e) => f.write_str(e),
         }
@@ -129,7 +129,7 @@ pub struct FlushReport {
     pub pruned: usize,
 }
 
-/// Last flush outcome, kept for `kjko-workspace-hook status`.
+/// Last flush outcome, kept for `worktrail-hook status`.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
 #[serde(default)]
 pub struct FlushStatus {
@@ -512,7 +512,7 @@ mod tests {
             .unwrap();
         let cfg = Config {
             server: Some("http://127.0.0.1:9".into()),
-            token: Some("kjko_x".into()),
+            token: Some("wt_x".into()),
             ..Default::default()
         };
         let err = flush_session_logged(&dirs, &cfg, "s1").unwrap_err();
@@ -576,7 +576,7 @@ mod tests {
     fn cfg_for(url: &str) -> Config {
         Config {
             server: Some(url.to_string()),
-            token: Some("kjko_x".into()),
+            token: Some("wt_x".into()),
             ..Default::default()
         }
     }

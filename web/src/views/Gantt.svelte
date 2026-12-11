@@ -52,7 +52,7 @@
     { label: '일', unit: 'day', cell: 34, perDay: 34 },
     { label: '일 (넓게)', unit: 'day', cell: 56, perDay: 56 },
   ] as const;
-  const ZOOM_KEY = 'kjko-workspace.gantt.zoom';
+  const ZOOM_KEY = 'worktrail.gantt.zoom';
   const savedZoom = Number(localStorage.getItem(ZOOM_KEY) ?? '3');
   let zoom = $state(Number.isInteger(savedZoom) && savedZoom >= 0 && savedZoom < ZOOMS.length ? savedZoom : 3);
   const level = $derived(ZOOMS[zoom]);

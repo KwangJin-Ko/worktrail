@@ -1,7 +1,7 @@
 {
   "mcpServers": {
     "journal": {
-      "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+      "command": "${CLAUDE_PLUGIN_ROOT}/bin/worktrail-hook",
       "args": ["mcp"]
     }
   }

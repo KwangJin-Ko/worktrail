@@ -2,8 +2,6 @@
 
 **English** | [한국어](README.ko.md)
 
-The program and its screens are still named **kjko's workspace** (binary `kjko-workspace`).
-
 A self-hosted notes and work-tracking tool for one person. Run one program on your own server (a PC, a home
 server, a VPS) and use it from a browser. Work done with Claude Code is added to the work journal by itself.
 
@@ -38,52 +36,52 @@ You need Linux, Rust (cargo) with a C compiler, and Node.js (npm). Running the s
 git clone https://github.com/KwangJin-Ko/worktrail.git
 cd worktrail
 (cd web && npm ci && npm run build)         # web UI: web/dist
-cargo build --release -p workspace-server   # server: target/release/kjko-workspace
+cargo build --release -p workspace-server   # server: target/release/worktrail
 ```
 
 The server binary embeds `web/dist` at build time. After rebuilding the UI, rebuild the server too
-(or point `KJKO_WEB_DIR=web/dist` at the folder).
+(or point `WORKTRAIL_WEB_DIR=web/dist` at the folder).
 
 Set a password and start the server. Always give the data folder as the same absolute path.
 
 ```bash
-export KJKO_DATA_DIR=/srv/kjko-workspace
-target/release/kjko-workspace set-password              # account name: admin, at least 8 characters
-target/release/kjko-workspace serve                     # listens on 0.0.0.0:8787
+export WORKTRAIL_DATA_DIR=/srv/worktrail
+target/release/worktrail set-password              # account name: admin, at least 8 characters
+target/release/worktrail serve                     # listens on 0.0.0.0:8787
 ```
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `KJKO_BIND` | `0.0.0.0:8787` | address to listen on |
-| `KJKO_DATA_DIR` | `./data` | data folder (`workspace.db`, `files/`, `app/`) |
-| `KJKO_TZ` | `Asia/Seoul` | time zone that decides the journal day |
-| `KJKO_DAY_BOUNDARY_HOUR` | `4` | hour at which a day starts; work before it belongs to the day before |
-| `KJKO_COOKIE_SECURE` | `false` | set to `true` when served over HTTPS |
-| `KJKO_WEB_DIR` | none | serve the UI from this folder instead of the embedded one |
-| `KJKO_MAX_UPLOAD_MB` | `2048` | largest attachment |
-| `KJKO_SOFFICE` | none | LibreOffice binary for office document previews (not needed when it is on the PATH) |
+| `WORKTRAIL_BIND` | `0.0.0.0:8787` | address to listen on |
+| `WORKTRAIL_DATA_DIR` | `./data` | data folder (`workspace.db`, `files/`, `app/`) |
+| `WORKTRAIL_TZ` | `Asia/Seoul` | time zone that decides the journal day |
+| `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | hour at which a day starts; work before it belongs to the day before |
+| `WORKTRAIL_COOKIE_SECURE` | `false` | set to `true` when served over HTTPS |
+| `WORKTRAIL_WEB_DIR` | none | serve the UI from this folder instead of the embedded one |
+| `WORKTRAIL_MAX_UPLOAD_MB` | `2048` | largest attachment |
+| `WORKTRAIL_SOFFICE` | none | LibreOffice binary for office document previews (not needed when it is on the PATH) |
 
 A systemd unit to keep it running:
 
 ```ini
-# /etc/systemd/system/kjko-workspace.service
+# /etc/systemd/system/worktrail.service
 [Unit]
-Description=kjko's workspace
+Description=worktrail
 After=network.target
 
 [Service]
 User=workspace
-Environment=KJKO_DATA_DIR=/srv/kjko-workspace
-Environment=KJKO_BIND=127.0.0.1:8787
-Environment=KJKO_COOKIE_SECURE=true
-ExecStart=/usr/local/bin/kjko-workspace serve
+Environment=WORKTRAIL_DATA_DIR=/srv/worktrail
+Environment=WORKTRAIL_BIND=127.0.0.1:8787
+Environment=WORKTRAIL_COOKIE_SECURE=true
+ExecStart=/usr/local/bin/worktrail serve
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-To see what the screens look like first, load the sample data: `kjko-workspace seed-demo` (`clear-demo` removes it).
+To see what the screens look like first, load the sample data: `worktrail seed-demo` (`clear-demo` removes it).
 
 ## 2. Choose the address: IP or domain
 
@@ -105,7 +103,7 @@ http://192.0.2.10:8787
 Let the server listen on `127.0.0.1` only and put a reverse proxy that terminates HTTPS in front of it.
 
 ```bash
-KJKO_BIND=127.0.0.1:8787 KJKO_COOKIE_SECURE=true kjko-workspace serve
+WORKTRAIL_BIND=127.0.0.1:8787 WORKTRAIL_COOKIE_SECURE=true worktrail serve
 ```
 
 Caddy (gets the certificate by itself):
@@ -139,13 +137,13 @@ The address is then `https://workspace.example.com`.
 
 ## 3. Register the Claude Code plugin
 
-The plugin `kjko-workspace-journal` sends a record to the server with `curl` whenever Claude Code runs a hook.
+The plugin `worktrail-journal` sends a record to the server with `curl` whenever Claude Code runs a hook.
 Nothing else has to be installed on the PC you work on. Details (in Korean): [plugin/README.md](plugin/README.md).
 
 **First make a token on the server.** It is printed once, so copy it right away. Make one per PC.
 
 ```bash
-kjko-workspace token new --name my-laptop
+worktrail token new --name my-laptop
 ```
 
 ### Way A: add this repository as a marketplace (Claude Code in a terminal)
@@ -154,26 +152,26 @@ Inside Claude Code:
 
 ```
 /plugin marketplace add KwangJin-Ko/worktrail
-/plugin install kjko-workspace-journal@kjko-workspace
+/plugin install worktrail-journal@worktrail
 ```
 
 The install asks for two values.
 
 - **Server address**: the address from section 2, e.g. `https://workspace.example.com` or `http://192.0.2.10:8787`
-- **API token**: the `kjko_...` value made above
+- **API token**: the `wt_...` value made above
 
 From a shell:
 
 ```bash
 claude plugin marketplace add KwangJin-Ko/worktrail
-claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
-read -rs KJKO_TOKEN && printf '{"server_token":"%s"}' "$KJKO_TOKEN" | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; unset KJKO_TOKEN
+claude plugin install worktrail-journal@worktrail --config server_url=https://workspace.example.com
+read -rs WORKTRAIL_TOKEN && printf '{"server_token":"%s"}' "$WORKTRAIL_TOKEN" | claude plugin configure worktrail-journal@worktrail --values-stdin; unset WORKTRAIL_TOKEN
 ```
 
 ### Way B: upload a zip to the Claude app
 
 ```bash
-scripts/package-app-plugin.sh        # dist/kjko-workspace-journal.zip
+scripts/package-app-plugin.sh        # dist/worktrail-journal.zip
 ```
 
 Upload the zip at **Customize > Plugins > Upload plugin** in the Claude app, then enter the server address and the token in the plugin's settings.
@@ -196,10 +194,10 @@ The skills answer to Korean phrases and to their slash commands.
 | To do this | Do this |
 | --- | --- |
 | Record work | Nothing. Prompts, paths of edited files, commands, test results and commits are collected by themselves |
-| Write up this session in the journal | Say "진행 내용 정리해서 적어줘" ("write up the progress"), or `/kjko-workspace-journal:wrap` |
-| Add a note to today's journal | `/kjko-workspace-journal:note the note` |
-| Pause / resume recording for this session | `/kjko-workspace-journal:pause`, `/kjko-workspace-journal:pause resume` |
-| Bring in sessions from before the plugin | Say "이전 세션 가져와줘" ("import earlier sessions"), or `/kjko-workspace-journal:import` |
+| Write up this session in the journal | Say "진행 내용 정리해서 적어줘" ("write up the progress"), or `/worktrail-journal:wrap` |
+| Add a note to today's journal | `/worktrail-journal:note the note` |
+| Pause / resume recording for this session | `/worktrail-journal:pause`, `/worktrail-journal:pause resume` |
+| Bring in sessions from before the plugin | Say "이전 세션 가져와줘" ("import earlier sessions"), or `/worktrail-journal:import` |
 
 - The server keeps only the start of each prompt, file paths, commands with exit codes, a test summary and commit subjects, and drops the rest.
   Strings that look like secrets are masked before anything is stored.
@@ -207,9 +205,9 @@ The skills answer to Korean phrases and to their slash commands.
 - Every project is recorded by default. Turn a project off on the server:
 
 ```bash
-kjko-workspace capture list
-kjko-workspace capture set project-name off
-kjko-workspace capture policy approved_only     # a project seen for the first time is not recorded until turned on
+worktrail capture list
+worktrail capture set project-name off
+worktrail capture policy approved_only     # a project seen for the first time is not recorded until turned on
 ```
 
 - The PC you work on must be able to reach the server address. Claude Code sessions that run in the cloud are recorded only when the server is reachable from the internet.
@@ -226,13 +224,13 @@ a signature, and swapped in by the app. Details: [docs/windows-app.md](docs/wind
 scripts/build-windows-app.sh --publish "what changed"   # cross-builds on Linux, then puts it into <data dir>/app
 ```
 
-- Once published it can be downloaded from `<server address>/app/kjko-workspace-app.exe`, and a browser on Windows shows an "앱 받기" (get the app) button at the bottom right.
-- The first start asks for the server address. Building with `KJKO_APP_SERVER` set makes that address the default.
+- Once published it can be downloaded from `<server address>/app/worktrail-app.exe`, and a browser on Windows shows an "앱 받기" (get the app) button at the bottom right.
+- The first start asks for the server address. Building with `WORKTRAIL_APP_SERVER` set makes that address the default.
 - `F11` switches full screen on and off.
 
 ## 6. Backup and maintenance commands
 
-- All data is inside `KJKO_DATA_DIR`: `workspace.db` (documents and records), `files/` (attachments), `app/` (Windows app), `app-signing.key` (key that signs app updates).
+- All data is inside `WORKTRAIL_DATA_DIR`: `workspace.db` (documents and records), `files/` (attachments), `app/` (Windows app), `app-signing.key` (key that signs app updates).
 - **Backup**: stop the server and copy the whole data folder. Do it before replacing the binary, too (schema changes are applied at start).
 - **Restore**: stop the server, put the copied folder back, start again.
 - Without `app-signing.key` installed apps refuse later updates (the app has to be downloaded once more).
@@ -252,9 +250,9 @@ scripts/build-windows-app.sh --publish "what changed"   # cross-builds on Linux,
 
 ```
 crates/core/        shared by the server and the other programs (event model, session folding, secret masking, app release signing)
-crates/server/      the server (binary kjko-workspace): HTTP API, SQLite, maintenance commands
+crates/server/      the server (binary worktrail): HTTP API, SQLite, maintenance commands
 crates/hook/        collector program of the optional native plugin
-crates/desktop/     Windows app (binary kjko-workspace-app)
+crates/desktop/     Windows app (binary worktrail-app)
 web/                web UI (Svelte 5 + Vite)
 plugin/             Claude Code plugin: curl hooks, the server's /mcp, skills wrap / note / pause / import
 plugin-native/      optional plugin that uses the collector program

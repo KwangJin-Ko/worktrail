@@ -1,4 +1,4 @@
-//! kjko's workspace for Windows: one window that shows the server's pages, and a background
+//! worktrail for Windows: one window that shows the server's pages, and a background
 //! check that fetches a newer version of this program from the same server.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 // Off Windows only the update check is used; the rest is there for the tests.
@@ -21,10 +21,10 @@ fn main() {
 fn main() {
     // The window exists on Windows only; elsewhere this answers what an update check would do.
     let Some(server) = std::env::args().nth(1).and_then(|a| settings::clean_server(&a)).or_else(|| settings::Settings::load().server()) else {
-        println!("서버 주소가 없습니다. 주소를 인자로 주세요: kjko-workspace-app http://host:8787");
+        println!("서버 주소가 없습니다. 주소를 인자로 주세요: worktrail-app http://host:8787");
         return;
     };
-    println!("kjko-workspace-app {} (Windows 전용 창 프로그램)", update::VERSION);
+    println!("worktrail-app {} (Windows 전용 창 프로그램)", update::VERSION);
     println!("서버 {server}: 응답 {}", if update::reachable(&server) { "있음" } else { "없음" });
     match update::wanted(&server) {
         Ok(Some(r)) => {

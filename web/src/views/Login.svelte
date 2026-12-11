@@ -1,6 +1,6 @@
 <script lang="ts">
   import { APP_NAME } from '../lib/brand';
-  // 로그인: the single owner account. Accounts are created on the server with `kjko-workspace set-password`.
+  // 로그인: the single owner account. Accounts are created on the server with `worktrail set-password`.
   import { ApiError, api, errorText } from '../lib/api';
   import { loginTarget, navigate, router } from '../lib/router.svelte';
   import { loadSession } from '../lib/stores.svelte';
@@ -54,7 +54,7 @@
     </label>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     <button class="btn primary" type="submit" disabled={busy}>{busy ? '확인 중…' : '로그인'}</button>
-    <p class="hint">계정은 서버에서 <code>kjko-workspace set-password</code> 로 만듭니다.</p>
+    <p class="hint">계정은 서버에서 <code>worktrail set-password</code> 로 만듭니다.</p>
   </form>
 </main>
 

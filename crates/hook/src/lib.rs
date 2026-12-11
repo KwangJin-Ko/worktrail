@@ -1,12 +1,12 @@
-//! `kjko-workspace-hook`: the Claude Code capture client of kjko's workspace.
+//! `worktrail-hook`: the Claude Code capture client of worktrail.
 //!
 //! One small binary plays four roles:
-//! - `kjko-workspace-hook hook <Event>`: called by Claude Code hooks. Reads the hook JSON from stdin,
+//! - `worktrail-hook hook <Event>`: called by Claude Code hooks. Reads the hook JSON from stdin,
 //!   maps it to a contract event (`docs/api-v1.md`, "Ingest"), redacts, appends one line to
 //!   the per-session outbox and exits. No network on this path.
-//! - `kjko-workspace-hook flush`: sends unsent outbox lines to the server (started detached by the
+//! - `worktrail-hook flush`: sends unsent outbox lines to the server (started detached by the
 //!   SessionStart / Stop / SessionEnd hooks).
-//! - `kjko-workspace-hook mcp`: a stdio MCP server exposing `journal_note`, which only appends a
+//! - `worktrail-hook mcp`: a stdio MCP server exposing `journal_note`, which only appends a
 //!   `narrative` event to the outbox.
 //! - Terminal commands: `enable`, `disable`, `status`, `login`, `render`, `pause`, ...
 //!
@@ -31,7 +31,7 @@ pub mod paths;
 pub mod render_today;
 
 /// Version string sent to the server as `client_version`.
-pub const CLIENT_VERSION: &str = concat!("kjko-workspace-hook/", env!("CARGO_PKG_VERSION"));
+pub const CLIENT_VERSION: &str = concat!("worktrail-hook/", env!("CARGO_PKG_VERSION"));
 
 pub use workspace_core::journal_tool::{
     MCP_SERVER_NAME, MCP_TOOL_NAME, PLUGIN_NAME, full_tool_name,

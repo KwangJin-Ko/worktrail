@@ -2,11 +2,11 @@
 //!
 //! | OS      | config                              | state                                    |
 //! |---------|-------------------------------------|------------------------------------------|
-//! | Linux   | `$XDG_CONFIG_HOME/kjko-workspace` or `~/.config/kjko-workspace` | `$XDG_STATE_HOME/kjko-workspace` or `~/.local/state/kjko-workspace` |
-//! | macOS   | `~/Library/Application Support/kjko-workspace` | `~/Library/Application Support/kjko-workspace/state` |
-//! | Windows | `%APPDATA%\kjko-workspace`                    | `%LOCALAPPDATA%\kjko-workspace`                    |
+//! | Linux   | `$XDG_CONFIG_HOME/worktrail` or `~/.config/worktrail` | `$XDG_STATE_HOME/worktrail` or `~/.local/state/worktrail` |
+//! | macOS   | `~/Library/Application Support/worktrail` | `~/Library/Application Support/worktrail/state` |
+//! | Windows | `%APPDATA%\worktrail`                    | `%LOCALAPPDATA%\worktrail`                    |
 //!
-//! `KJKO_CONFIG_DIR` and `KJKO_STATE_DIR` override both (used by every test).
+//! `WORKTRAIL_CONFIG_DIR` and `WORKTRAIL_STATE_DIR` override both (used by every test).
 //! The plugin data folder is deliberately not used: Claude Code deletes it on uninstall.
 //!
 //! When the home folder is not known (`HOME` unset, as under some service managers) and no
@@ -54,7 +54,7 @@ fn default_dirs() -> Option<(PathBuf, PathBuf)> {
         env_path("APPDATA").or_else(|| Some(home.as_ref()?.join("AppData").join("Roaming")))?;
     let local =
         env_path("LOCALAPPDATA").or_else(|| Some(home.as_ref()?.join("AppData").join("Local")))?;
-    Some((roaming.join("kjko-workspace"), local.join("kjko-workspace")))
+    Some((roaming.join("worktrail"), local.join("worktrail")))
 }
 
 #[cfg(target_os = "macos")]
@@ -62,7 +62,7 @@ fn default_dirs() -> Option<(PathBuf, PathBuf)> {
     let base = home_dir()?
         .join("Library")
         .join("Application Support")
-        .join("kjko-workspace");
+        .join("worktrail");
     Some((base.clone(), base.join("state")))
 }
 
@@ -73,7 +73,19 @@ fn default_dirs() -> Option<(PathBuf, PathBuf)> {
         env_abs_path("XDG_CONFIG_HOME").or_else(|| Some(home.as_ref()?.join(".config")))?;
     let state = env_abs_path("XDG_STATE_HOME")
         .or_else(|| Some(home.as_ref()?.join(".local").join("state")))?;
-    Some((config.join("kjko-workspace"), state.join("kjko-workspace")))
+    Some((config.join("worktrail"), state.join("worktrail")))
+}
+
+/// The folder used before the rename, when it exists and the new one does not: a PC set up
+/// then keeps its login and its unsent records.
+fn or_earlier(dir: PathBuf) -> PathBuf {
+    if dir.exists() {
+        return dir;
+    }
+    match dir.to_str().map(|s| PathBuf::from(s.replace("worktrail", "kjko-workspace"))) {
+        Some(old) if old != dir && old.exists() => old,
+        _ => dir,
+    }
 }
 
 impl Dirs {
@@ -81,11 +93,11 @@ impl Dirs {
     /// `None` when a location is needed that the environment does not give (no home
     /// folder): the caller must stop instead of writing somewhere else.
     pub fn from_env() -> Option<Dirs> {
-        let (config, state) = match (env_path("KJKO_CONFIG_DIR"), env_path("KJKO_STATE_DIR")) {
+        let (config, state) = match (env_path("WORKTRAIL_CONFIG_DIR"), env_path("WORKTRAIL_STATE_DIR")) {
             (Some(c), Some(s)) => (c, s),
             (c, s) => {
                 let (dc, ds) = default_dirs()?;
-                (c.unwrap_or(dc), s.unwrap_or(ds))
+                (c.unwrap_or_else(|| or_earlier(dc)), s.unwrap_or_else(|| or_earlier(ds)))
             }
         };
         Some(Dirs { config, state })

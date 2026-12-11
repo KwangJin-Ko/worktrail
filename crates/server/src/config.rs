@@ -36,37 +36,37 @@ fn env_nonempty(key: &str) -> Option<String> {
 }
 
 impl Config {
-    /// Read `KJKO_*` variables. Invalid values are reported on stderr and replaced by defaults.
+    /// Read `WORKTRAIL_*` variables. Invalid values are reported on stderr and replaced by defaults.
     pub fn from_env() -> Config {
         let mut cfg = Config::default();
-        if let Some(v) = env_nonempty("KJKO_BIND") {
+        if let Some(v) = env_nonempty("WORKTRAIL_BIND") {
             cfg.bind = v;
         }
-        if let Some(v) = env_nonempty("KJKO_DATA_DIR") {
+        if let Some(v) = env_nonempty("WORKTRAIL_DATA_DIR") {
             cfg.data_dir = PathBuf::from(v);
         }
-        if let Some(v) = env_nonempty("KJKO_COOKIE_SECURE") {
+        if let Some(v) = env_nonempty("WORKTRAIL_COOKIE_SECURE") {
             cfg.cookie_secure = matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "yes" | "on");
         }
-        if let Some(v) = env_nonempty("KJKO_TZ") {
+        if let Some(v) = env_nonempty("WORKTRAIL_TZ") {
             match TimeZone::get(&v) {
                 Ok(tz) => {
                     cfg.tz = tz;
                     cfg.tz_name = v;
                 }
-                Err(e) => eprintln!("kjko-workspace: KJKO_TZ={v} is not a known time zone ({e}); using {}", cfg.tz_name),
+                Err(e) => eprintln!("worktrail: WORKTRAIL_TZ={v} is not a known time zone ({e}); using {}", cfg.tz_name),
             }
         }
-        if let Some(v) = env_nonempty("KJKO_DAY_BOUNDARY_HOUR") {
+        if let Some(v) = env_nonempty("WORKTRAIL_DAY_BOUNDARY_HOUR") {
             match v.parse::<i8>() {
                 Ok(h) if (0..=23).contains(&h) => cfg.day_boundary_hour = h,
                 _ => eprintln!(
-                    "kjko-workspace: KJKO_DAY_BOUNDARY_HOUR={v} must be 0..23; using {}",
+                    "worktrail: WORKTRAIL_DAY_BOUNDARY_HOUR={v} must be 0..23; using {}",
                     cfg.day_boundary_hour
                 ),
             }
         }
-        cfg.web_dir = env_nonempty("KJKO_WEB_DIR").map(PathBuf::from);
+        cfg.web_dir = env_nonempty("WORKTRAIL_WEB_DIR").map(PathBuf::from);
         cfg
     }
 

@@ -1,6 +1,6 @@
-# kjko's workspace API v1 — contract between server, web UI and hook client
+# worktrail API v1 — contract between server, web UI and hook client
 
-This file is the single source of truth for the wire format. The server implements it, the web UI and `kjko-workspace-hook` consume it. If an implementer finds the contract wrong or insufficient, they change THIS FILE first (append to "Changelog" at the bottom) and then the code.
+This file is the single source of truth for the wire format. The server implements it, the web UI and `worktrail-hook` consume it. If an implementer finds the contract wrong or insufficient, they change THIS FILE first (append to "Changelog" at the bottom) and then the code.
 
 All bodies are JSON (`Content-Type: application/json`), UTF-8. Timestamps are RFC 3339 UTC strings. The server accepts any RFC 3339 timestamp (any offset, any precision) and always emits millisecond precision, the same form as JavaScript's `toISOString()`: `2026-12-09T01:40:00.000Z`. Parse timestamps before comparing them with values produced elsewhere. Dates are `YYYY-MM-DD` in the owner's time zone. IDs are ULID strings. Text (titles, bodies, tags, projects, search queries) is NFC-normalized by the server.
 
@@ -8,14 +8,14 @@ All bodies are JSON (`Content-Type: application/json`), UTF-8. Timestamps are RF
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `KJKO_BIND` | `0.0.0.0:8787` | listen address (dev phase: all interfaces, no IP restriction) |
-| `KJKO_DATA_DIR` | `./data` | holds `workspace.db` (plus its `-wal`/`-shm` files); `attachments/`, `export/`, `backups/` are reserved for later versions |
-| `KJKO_COOKIE_SECURE` | `false` | set `true` once served over HTTPS |
-| `KJKO_TZ` | `Asia/Seoul` | owner time zone for `local_date` |
-| `KJKO_DAY_BOUNDARY_HOUR` | `4` | hour at which a new journal day starts |
-| `KJKO_WEB_DIR` | unset | if set, serve the SPA from this directory instead of the embedded build |
+| `WORKTRAIL_BIND` | `0.0.0.0:8787` | listen address (dev phase: all interfaces, no IP restriction) |
+| `WORKTRAIL_DATA_DIR` | `./data` | holds `workspace.db` (plus its `-wal`/`-shm` files); `attachments/`, `export/`, `backups/` are reserved for later versions |
+| `WORKTRAIL_COOKIE_SECURE` | `false` | set `true` once served over HTTPS |
+| `WORKTRAIL_TZ` | `Asia/Seoul` | owner time zone for `local_date` |
+| `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | hour at which a new journal day starts |
+| `WORKTRAIL_WEB_DIR` | unset | if set, serve the SPA from this directory instead of the embedded build |
 
-CLI: `kjko-workspace serve`, `kjko-workspace set-password [--username U]` (password from `KJKO_PASSWORD` env or prompt), `kjko-workspace token new --name N` (prints the token once), `kjko-workspace seed-demo` (inserts clearly marked sample data, tag `샘플`), `kjko-workspace clear-demo`, `kjko-workspace reindex`, `kjko-workspace refold`, `kjko-workspace capture list | policy <all|approved_only> | set <project> <on|off> | forget <project>` (see "Capture policy").
+CLI: `worktrail serve`, `worktrail set-password [--username U]` (password from `WORKTRAIL_PASSWORD` env or prompt), `worktrail token new --name N` (prints the token once), `worktrail seed-demo` (inserts clearly marked sample data, tag `샘플`), `worktrail clear-demo`, `worktrail reindex`, `worktrail refold`, `worktrail capture list | policy <all|approved_only> | set <project> <on|off> | forget <project>` (see "Capture policy").
 
 Sample data: `seed-demo` stamps the rows it creates in an internal column that is not part of `Item` and cannot be read or set through the API. `clear-demo` (and the clearing `seed-demo` does first) goes by that stamp only: an item of the owner's is never removed, whatever its tags. The tag `샘플` is an ordinary tag put on the sample rows for the owner to see and filter by. A sample row the owner edited after seeding is not erased: it goes to the trash, loses the stamp and is an ordinary item from then on (restorable with its revisions). An owner item filed under a sample page or task moves to the top level (`parent_id: null`) when the sample is cleared.
 
@@ -27,7 +27,7 @@ Files: on Unix the server creates the data directory with mode `0700` and keeps 
 
 ## Auth
 
-- Browser: cookie session. `POST /api/v1/auth/login` sets the cookie `kjko_session` (HttpOnly, SameSite=Lax, Path=/, Max-Age 90 days, `Secure` per config). Setting a new password signs out every browser session.
+- Browser: cookie session. `POST /api/v1/auth/login` sets the cookie `worktrail_session` (HttpOnly, SameSite=Lax, Path=/, Max-Age 90 days, `Secure` per config). Setting a new password signs out every browser session.
 - Machines: `Authorization: Bearer <token>`.
 - Every `/api/v1/*` route except `auth/login` returns `401 {"error":"unauthorized"}` without a valid session or token.
 - Mutating requests made with a cookie must carry an `Origin` (or `Referer`) whose host (with port) matches the request `Host` or `X-Forwarded-Host`, else `403 {"error":"bad_origin"}`. Bearer requests are exempt. `auth/login` is refused the same way when it carries a foreign `Origin` (a login without `Origin`, e.g. from curl, is allowed). A dev proxy must therefore keep the browser's `Host` (Vite: `changeOrigin: false`) or send `X-Forwarded-Host`.
@@ -252,9 +252,9 @@ interface SessionSummary {
 | PUT | `/api/v1/projects/{name}/note` | body `{body_md: string}`. Creates the project's note or replaces its text; `200 Item`. The note is an ordinary item: `kind: 'page'`, `project: <name>`, `source: 'manual'`, `source_ref: 'project-note:<name>'`, title `<name> 프로젝트 메모` (the owner may retitle it). After the first write the UI edits it with the normal `PATCH /items/{id}`; revisions, search, tags and `[[wiki links]]` work as for any page, and it appears in the page list and tree like any top-level page. A note that was moved to the trash is restored by the next `PUT`. One note per project (`source_ref` cannot be set through `/items`). |
 | POST | `/api/v1/projects/{name}/rename` | body `{to: string}`. `200 {project: ProjectSummary /* of the new name */, moved: number /* items whose project changed */, merged: boolean /* the new name existed already */}`. `404` when nothing carries `{name}`; `422` for an empty or unusable `to`; `to` equal to the name changes nothing. |
 | PUT | `/api/v1/projects/{name}/hidden` | body `{hidden: boolean}`. `200 {project: ProjectSummary}` (`ProjectSummary.hidden: boolean`). Items of a hidden project are left out of `GET /journal`, `/journal/{date}`, `/timeline`, `/gantt`, `/board` and `/search` unless that project is asked for by name (`project=`); `GET /projects` still lists it, `GET /projects/{name}` and `GET /items` still answer. Recording goes on (that is the capture policy). A renamed project stays hidden; merged into another, the target's choice stands. `422` for `~none`, `404` when nothing carries `{name}`. Migration 0008. |
-| POST | `/api/v1/files?name=<file name>` | The request body is the file (any content type; at most `KJKO_MAX_UPLOAD_MB`, default 2048). `201 {id, name, size, url: "/files/<id>/<name>", previewable: boolean}`. `422` for an empty body, `413` when too large. Stored under `<data dir>/files/<id>`. |
+| POST | `/api/v1/files?name=<file name>` | The request body is the file (any content type; at most `WORKTRAIL_MAX_UPLOAD_MB`, default 2048). `201 {id, name, size, url: "/files/<id>/<name>", previewable: boolean}`. `422` for an empty body, `413` when too large. Stored under `<data dir>/files/<id>`. |
 | GET | `/files/{id}/{name}` | The stored file (login cookie or token required; `Range` supported; `?download=1` always saves). Images, video, audio, PDF and plain text are served inline, everything else as a download (`application/octet-stream`). |
-| GET | `/files/{id}/preview` | PDF made from an office document (doc/docx/ppt/pptx/xls/xlsx/hwp/hwpx/odt/odp/ods/rtf) with LibreOffice (`KJKO_SOFFICE`, or `soffice`/`libreoffice` on the PATH); made once and kept. `501 {error: "preview_unavailable", message}` when it cannot be made. |
+| GET | `/files/{id}/preview` | PDF made from an office document (doc/docx/ppt/pptx/xls/xlsx/hwp/hwpx/odt/odp/ods/rtf) with LibreOffice (`WORKTRAIL_SOFFICE`, or `soffice`/`libreoffice` on the PATH); made once and kept. `501 {error: "preview_unavailable", message}` when it cannot be made. |
 
 Renaming moves every item of the project (the trash included) to the new name, each with a `user` revision; the capture list row follows (when both names have one, the decision about the new name stands and the old row goes); recorded sessions are re-pointed; the project note becomes the note of the new name unless that one has a note already (then it stays as a plain page of the project). The old name is kept as an alias: a session that reports the old folder name afterwards (the hook route, the events route, a transcript import, `reindex`/`refold`) is recorded and folded under the new name, and the capture switch of the new name decides about it. Aliases follow later renames (`a → b`, then `b → c`: both land on `c`); renaming a project back onto a name that is an alias makes that name a project again. A merge cannot be undone as such: afterwards nothing says which item came from which name, except the revisions. An item the owner gives the old name by hand later is left alone (and makes that name a project again). A session entry whose `project` the owner had locked is moved like every other item; its lock stays.
 
@@ -358,18 +358,18 @@ The app plugin (`plugin/`) has no program of its own: its hooks are `curl`, the 
 
 Request headers besides `Authorization`:
 
-- `X-Kjko-Project-Dir` (optional): the project folder (`${CLAUDE_PROJECT_DIR}`). Ignored when empty, not UTF-8, or still containing an unexpanded `${`; the server then uses the input's `cwd`.
+- `X-Worktrail-Project-Dir` (optional): the project folder (`${CLAUDE_PROJECT_DIR}`). Ignored when empty, not UTF-8, or still containing an unexpanded `${`; the server then uses the input's `cwd`.
 
 Response: always a valid hook output, so the hook can print it unchanged.
 
 - `SessionStart` of a recorded session: `200` with `{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"<Korean hint naming journal_note and the session id>"}}`. For a session that is not recorded (project off or pending) the hint says so and tells Claude not to call `journal_note`.
 - Every other event: `200` with an empty body.
-- `X-Kjko-Capture` response header says what happened: `recorded`, `duplicate`, `ignored` (unknown event name, missing or invalid `session_id`, an event that maps to nothing such as a `PostToolUse` of another tool), `off`, `pending`, `paused`.
+- `X-Worktrail-Capture` response header says what happened: `recorded`, `duplicate`, `ignored` (unknown event name, missing or invalid `session_id`, an event that maps to nothing such as a `PostToolUse` of another tool), `off`, `pending`, `paused`.
 - `400` only for a body that is not JSON; `401` for a bad token. The plugin calls `curl --fail`, so an error status prints nothing into the session.
 
 Mapping: the events of the "Ingest" table. Differences from the native client, which reads git itself:
 
-- Project name: base name of `X-Kjko-Project-Dir` (else of `cwd`); for a git worktree path under `.claude/worktrees/` the name of the repository folder. File paths are stored relative to that folder (`~/…` for paths under the home folder, as far as the home folder can be told from `transcript_path`).
+- Project name: base name of `X-Worktrail-Project-Dir` (else of `cwd`); for a git worktree path under `.claude/worktrees/` the name of the repository folder. File paths are stored relative to that folder (`~/…` for paths under the home folder, as far as the home folder can be told from `transcript_path`).
 - Git: `session_start.branch`, `head_sha`, `git_root_name` are `null`, `stop.git_status` and `stop.commits` are empty. What can be read from Bash output is kept: a `bash` event whose output shows `git commit` results carries `branch` and `commits: {sha, subject}[]`, and the fold puts them into `facts.git` (`end_sha` = the last such commit). Not available on this route: the commit a session started from, uncommitted changes, files changed outside Claude's tools, commits made outside the session.
 - `ts` is the server's receive time (the hook input has no timestamp).
 - The first event the server sees of a session that did not begin with `SessionStart` (plugin added mid-way, a dropped start) is preceded by a synthetic `session_start` with `source: "mid_session"`.
@@ -405,11 +405,11 @@ UI API (cookie auth, origin check as for all mutating requests):
 
 `422` for another `policy`/`state` value or a project name that is empty, longer than 200 characters or contains control characters. `DELETE` only removes the row (the project counts as first seen again); stored entries stay. `{name}` must be percent-encoded.
 
-CLI on the server machine: `kjko-workspace capture list`, `capture policy <all|approved_only>`, `capture set <project> <on|off>`, `capture forget <project>`.
+CLI on the server machine: `worktrail capture list`, `capture policy <all|approved_only>`, `capture set <project> <on|off>`, `capture forget <project>`.
 
 ### MCP endpoint
 
-`POST /mcp`: MCP Streamable HTTP, JSON responses only (no SSE stream, no session id), Bearer token. Methods: `initialize` (protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; another requested version is answered with the newest), `notifications/initialized` and other notifications (`202`), `ping`, `tools/list`, `tools/call`; JSON-RPC batches are accepted. `GET`/`DELETE` give `405` with `Allow: POST`. Without a valid token: `401` with `WWW-Authenticate: Bearer realm="kjko-workspace"`. A request with a foreign `Origin` is refused with `403`. An unsupported `MCP-Protocol-Version` header and the method `server/discover` are answered with `400` and a JSON-RPC error, so a client that speaks a newer revision falls back to `initialize`. `/.well-known/*` answers a JSON `404` (no OAuth metadata).
+`POST /mcp`: MCP Streamable HTTP, JSON responses only (no SSE stream, no session id), Bearer token. Methods: `initialize` (protocol versions `2025-11-25`, `2025-06-18`, `2025-03-26`, `2024-11-05`; another requested version is answered with the newest), `notifications/initialized` and other notifications (`202`), `ping`, `tools/list`, `tools/call`; JSON-RPC batches are accepted. `GET`/`DELETE` give `405` with `Allow: POST`. Without a valid token: `401` with `WWW-Authenticate: Bearer realm="worktrail"`. A request with a foreign `Origin` is refused with `403`. An unsupported `MCP-Protocol-Version` header and the method `server/discover` are answered with `400` and a JSON-RPC error, so a client that speaks a newer revision falls back to `initialize`. `/.well-known/*` answers a JSON `404` (no OAuth metadata).
 
 Tools (`tools/list`; descriptions and results are Korean):
 
@@ -473,7 +473,7 @@ Idempotency and overlap with live capture:
 
 Capture policy: an explicit import is not subject to `approved_only` (a `pending` project is imported; a project not seen before is listed as `on` under `all` and as `pending` under `approved_only`). A project switched `off` and a paused session are respected (`state: 'project_off'` / `'session_paused'`, nothing stored) unless `force=1`.
 
-Import ticket: `create_import_ticket` (MCP) returns `kjkoimp_…`, valid 15 minutes, usable any number of times within that, accepted by this endpoint only (every other endpoint answers `401` to it). Only its hash is stored. It lets a Claude session upload transcripts with `curl` without the API token ever appearing in the conversation.
+Import ticket: `create_import_ticket` (MCP) returns `wtimp_…`, valid 15 minutes, usable any number of times within that, accepted by this endpoint only (every other endpoint answers `401` to it). Only its hash is stored. It lets a Claude session upload transcripts with `curl` without the API token ever appearing in the conversation.
 
 ## Static files
 
@@ -488,7 +488,7 @@ Every response (API and static) carries `X-Content-Type-Options: nosniff`, `X-Fr
 - 2026-12-09: initial version.
 - 2026-12-09 (server implementation): clarifications and small additions, none of which changes an existing field.
   - Timestamps are emitted with millisecond precision (`...:00.000Z`); any RFC 3339 input is accepted.
-  - Auth: cookie name `kjko_session` (90 days); origin check also accepts `X-Forwarded-Host`; login refuses a foreign `Origin`.
+  - Auth: cookie name `worktrail_session` (90 days); origin check also accepts `X-Forwarded-Host`; login refuses a foreign `Origin`.
   - `GET /me` adds `today`. `GET /journal/today` is accepted. Journal range rows add `trivial_count`; `from`/`to` have defaults.
   - Items: "PATCH rules" section (no-op PATCH, `locked_fields` and `pending_md` in PATCH, `local_date` follows `start_at`, parent loop gives `409 cycle`, `[[...]]` → `mentions`); delete/restore include descendants; one `day` item per date; revision semantics spelled out; list `limit` default 500; optional `lite=true` on the list.
   - Links: `404`/`422` cases. Tags: merge returns the surviving tag.
@@ -520,8 +520,8 @@ Every response (API and static) carries `X-Content-Type-Options: nosniff`, `X-Fr
   - Data directory `0700`, database files `0600` on Unix.
   - Hook client (no API change): the narrative is written when the owner asks (`narrative.mode = "manual"`, the default; `auto` and `nudge` are opt-in); a batch counts as delivered only on the ingest response shape.
 - 2026-12-09 (capture without a client program, import of past sessions). Additive; nothing existing changes. Migration 0005.
-  - New `POST /api/v1/ingest/claude-code/hook`: the raw Claude Code hook input as body, mapped in the server; answers with a valid hook output; deterministic event ids; `X-Kjko-Project-Dir` request header, `X-Kjko-Capture` response header. Section "Raw hook ingest" lists what git information this route cannot have.
-  - New capture policy (`all` / `approved_only`, per-project `on`/`off`/`pending`): `GET /api/v1/capture`, `PUT /api/v1/capture/policy`, `PUT`/`DELETE /api/v1/capture/projects/{name}`, CLI `kjko-workspace capture …`. UI: a settings screen can be built on these.
+  - New `POST /api/v1/ingest/claude-code/hook`: the raw Claude Code hook input as body, mapped in the server; answers with a valid hook output; deterministic event ids; `X-Worktrail-Project-Dir` request header, `X-Worktrail-Capture` response header. Section "Raw hook ingest" lists what git information this route cannot have.
+  - New capture policy (`all` / `approved_only`, per-project `on`/`off`/`pending`): `GET /api/v1/capture`, `PUT /api/v1/capture/policy`, `PUT`/`DELETE /api/v1/capture/projects/{name}`, CLI `worktrail capture …`. UI: a settings screen can be built on these.
   - New `POST /mcp` (MCP Streamable HTTP, bearer): tools `journal_note` (`session_id` required, optional `date`), `journal_memo`, `journal_pause`, `create_import_ticket`.
   - New `POST /api/v1/ingest/claude-code/sessions/{session_id}/narrative`: attach a write-up to any stored session, also a finished or imported one; it lands on the day the work happened.
   - New `POST /api/v1/ingest/claude-code/transcript`: import a session transcript (gzip accepted, up to 512 MB); idempotent; no duplicates with live capture; import tickets. New error `413 too_large`.
@@ -532,7 +532,7 @@ Every response (API and static) carries `X-Content-Type-Options: nosniff`, `X-Fr
   - New event kind `session_title` (`{title}`), not activity. The transcript import reads the session's title (`custom-title`, else `ai-title`, else `agent-name` lines) and stores it as one replaceable event per session; the import response gains `sessions[].title`. Importing a file again adds the title to a session imported earlier and follows a rename.
   - CHANGED entry title rule: narrative summary → session title (later days of a multi-day session add that day's first meaningful prompt or `(N일차)`) → first meaningful prompt of the day → first typed prompt → `<project> 세션`. Harness text, slash commands, attachment-only prompts, bare URLs, pasted log lines and short continuations no longer become titles ("Entry title" in "Ingest").
   - Prompts: harness blocks above the typed text are cut off before the prompt is stored (live capture and import); the import no longer stores `[Request interrupted…]` markers or block-only lines as prompts, and no longer loses a prompt typed below a block.
-  - New CLI `kjko-workspace refold`: re-fold all stored sessions (locked fields are kept).
+  - New CLI `worktrail refold`: re-fold all stored sessions (locked fields are kept).
   - `Item`, `ItemLite` (lists, search results, board), journal entries, timeline events and Gantt tasks gain `work_state`; `Item`/`ItemLite` also `work_state_at`. For a task `work_state` equals `status` (either sets both; a mismatch is `422`); existing tasks were backfilled (`work_state_at` = their `updated_at`). Other kinds: nullable, set and cleared by POST/PATCH. Never written by the fold, not a locked field.
   - `GET /api/v1/items` gains `work_state=` (`todo|doing|done|cancelled|any|none`). New `GET /api/v1/board`.
 - 2026-12-10 (project view). Migration 0007.
@@ -556,8 +556,8 @@ Every response (API and static) carries `X-Content-Type-Options: nosniff`, `X-Fr
 | Method | Path | Notes |
 |---|---|---|
 | GET | `/app/latest.json` | No login. The newest release of the app: `{version, file, size, sha256, signature, notes?, published_at?}`. `404` while nothing is published. `cache-control: no-store`. |
-| GET | `/app/{name}` | No login. A program file of `<data dir>/app` (`*.exe`, plain names only) as a download. `kjko-workspace-app.exe` is always the newest one. Anything else is `404`. |
+| GET | `/app/{name}` | No login. A program file of `<data dir>/app` (`*.exe`, plain names only) as a download. `worktrail-app.exe` is always the newest one. Anything else is `404`. |
 
-`signature` is the base64 Ed25519 signature over the text `kjko-workspace-app\n<version>\n<sha256>`. The key that signs is `<data dir>/app-signing.key` (outside the served folder, made on first use); the app is built with the matching public key and replaces itself only with a file that passes. See `docs/windows-app.md`.
+`signature` is the base64 Ed25519 signature over the text `worktrail-app\n<version>\n<sha256>`. The key that signs is `<data dir>/app-signing.key` (outside the served folder, made on first use); the app is built with the matching public key and replaces itself only with a file that passes. See `docs/windows-app.md`.
 
-Commands: `kjko-workspace app key` (public key), `app status`, `app publish <file> --version <x.y.z> [--notes <text>]` (no restart needed; refuses a lower version, or the same version with other bytes).
+Commands: `worktrail app key` (public key), `app status`, `app publish <file> --version <x.y.z> [--notes <text>]` (no restart needed; refuses a lower version, or the same version with other bytes).

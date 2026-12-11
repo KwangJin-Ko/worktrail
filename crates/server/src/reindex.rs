@@ -1,4 +1,4 @@
-//! Maintenance commands: `kjko-workspace reindex` and `kjko-workspace refold`.
+//! Maintenance commands: `worktrail reindex` and `worktrail refold`.
 
 use crate::config::Config;
 use crate::db::Db;

@@ -3,14 +3,14 @@ name = "workspace-hook"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "Claude Code capture client for kjko's workspace: hook handler, local outbox, flush and a stdio MCP server"
+description = "Claude Code capture client for worktrail: hook handler, local outbox, flush and a stdio MCP server"
 
 [lib]
 name = "workspace_hook"
 path = "src/lib.rs"
 
 [[bin]]
-name = "kjko-workspace-hook"
+name = "worktrail-hook"
 path = "src/main.rs"
 
 [features]

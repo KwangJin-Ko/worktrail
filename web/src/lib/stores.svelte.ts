@@ -28,7 +28,7 @@ export async function loadSession(): Promise<void> {
 
 // ---- theme ----
 export type ThemeChoice = 'system' | 'light' | 'dark';
-const THEME_KEY = 'kjko-workspace.theme';
+const THEME_KEY = 'worktrail.theme';
 
 function readThemeChoice(): ThemeChoice {
   try {

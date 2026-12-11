@@ -1,4 +1,4 @@
-//! `kjko-workspace` command line: the server and its maintenance commands.
+//! `worktrail` command line: the server and its maintenance commands.
 
 use clap::{Parser, Subcommand};
 use std::process::ExitCode;
@@ -8,7 +8,7 @@ use workspace_server::router::{AppState, serve};
 use workspace_server::{app_updates, auth, capture_policy, demo_data, reindex};
 
 #[derive(Parser)]
-#[command(name = "kjko-workspace", version, about = "개인용 노트·업무관리 + Claude Code 자동 업무일지 서버")]
+#[command(name = "worktrail", version, about = "개인용 노트·업무관리 + Claude Code 자동 업무일지 서버")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -16,9 +16,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// HTTP 서버를 실행한다 (KJKO_BIND, 기본 0.0.0.0:8787)
+    /// HTTP 서버를 실행한다 (WORKTRAIL_BIND, 기본 0.0.0.0:8787)
     Serve,
-    /// 로그인 계정의 비밀번호를 정한다 (KJKO_PASSWORD 환경 변수 또는 입력)
+    /// 로그인 계정의 비밀번호를 정한다 (WORKTRAIL_PASSWORD 환경 변수 또는 입력)
     SetPassword {
         /// 계정 이름 (생략하면 기존 이름, 처음이면 admin)
         #[arg(long)]
@@ -57,7 +57,7 @@ enum AppCommand {
     Status,
     /// 빌드한 실행 파일을 새 버전으로 올린다 (서버를 다시 켤 필요 없음)
     Publish {
-        /// kjko-workspace-app.exe 경로
+        /// worktrail-app.exe 경로
         file: std::path::PathBuf,
         /// 버전 (예: 0.2.0). 올라가 있는 것보다 높아야 앱이 받아 간다
         #[arg(long)]
@@ -156,7 +156,7 @@ enum TokenCommand {
 }
 
 fn read_password() -> Result<String, String> {
-    if let Ok(pw) = std::env::var("KJKO_PASSWORD")
+    if let Ok(pw) = std::env::var("WORKTRAIL_PASSWORD")
         && !pw.is_empty()
     {
         return Ok(pw);
@@ -177,7 +177,7 @@ async fn run(cli: Cli) -> Result<(), String> {
     match cli.command {
         Command::Serve => {
             if auth::current_username(&db).await.is_none() {
-                eprintln!("kjko-workspace: 아직 계정이 없습니다. `kjko-workspace set-password` 로 비밀번호를 먼저 정하세요.");
+                eprintln!("worktrail: 아직 계정이 없습니다. `worktrail set-password` 로 비밀번호를 먼저 정하세요.");
             }
             let state = AppState::new(cfg, db);
             serve(state).await.map_err(|e| format!("서버 오류: {e}"))?;
@@ -205,7 +205,7 @@ async fn run(cli: Cli) -> Result<(), String> {
         Command::SeedDemo => {
             let report = demo_data::seed_demo(&db, &cfg).await.map_err(|e| format!("{e:?}"))?;
             println!(
-                "샘플 데이터를 넣었습니다 (기준일 {}): 문서 {}개, 태스크 {}개, 시간 블록 {}개, 세션 {}개 → 일지 칸 {}개, 이벤트 {}개.\n모든 샘플에는 태그 '샘플'이 붙어 있습니다. 지우려면: kjko-workspace clear-demo",
+                "샘플 데이터를 넣었습니다 (기준일 {}): 문서 {}개, 태스크 {}개, 시간 블록 {}개, 세션 {}개 → 일지 칸 {}개, 이벤트 {}개.\n모든 샘플에는 태그 '샘플'이 붙어 있습니다. 지우려면: worktrail clear-demo",
                 report.today, report.pages, report.tasks, report.blocks, report.sessions, report.entries, report.events
             );
         }
@@ -265,7 +265,7 @@ async fn main() -> ExitCode {
     match run(cli).await {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
-            eprintln!("kjko-workspace: {e}");
+            eprintln!("worktrail: {e}");
             ExitCode::FAILURE
         }
     }

@@ -33,14 +33,14 @@ describe('folding', () => {
     expect(view.dom.querySelector('h1')!.classList.contains('ws-folded')).toBe(true);
     // the text is untouched, and the fold is remembered for this document
     expect(h!.getMarkdown()).toContain('가-1 본문');
-    expect(localStorage.getItem('kjko-workspace.fold.doc1')).toBe('["h:1:가"]');
+    expect(localStorage.getItem('worktrail.fold.doc1')).toBe('["h:1:가"]');
     press(view, view.dom.querySelector('button.ws-fold-heading')!);
     expect(view.dom.querySelectorAll('.ws-fold-hidden').length).toBe(0);
-    expect(localStorage.getItem('kjko-workspace.fold.doc1')).toBeNull();
+    expect(localStorage.getItem('worktrail.fold.doc1')).toBeNull();
   });
 
   it('a code block folds, and a remembered fold comes back', async () => {
-    localStorage.setItem('kjko-workspace.fold.doc2', '["c:0","h:2:가-1"]');
+    localStorage.setItem('worktrail.fold.doc2', '["c:0","h:2:가-1"]');
     const view = await make('doc2');
     expect(view.dom.querySelector('pre')!.classList.contains('ws-code-folded')).toBe(true);
     expect(view.dom.querySelector('.ws-fold-foot.on .ws-fold-end')!.textContent).toBe('펼치기 · 전체 5줄');

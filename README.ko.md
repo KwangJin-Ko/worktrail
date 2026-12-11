@@ -2,8 +2,6 @@
 
 [English](README.md) | **한국어**
 
-프로그램과 화면의 이름은 아직 **kjko's workspace** 입니다(실행 파일 `kjko-workspace`).
-
 혼자 쓰는 노트·업무 관리 도구입니다. 내 서버(PC, 홈 서버, VPS)에 프로그램 하나를 띄워 두고 브라우저로 씁니다.
 Claude Code로 한 작업이 업무일지에 자동으로 쌓입니다.
 
@@ -36,52 +34,52 @@ Claude Code로 한 작업이 업무일지에 자동으로 쌓입니다.
 git clone https://github.com/KwangJin-Ko/worktrail.git
 cd worktrail
 (cd web && npm ci && npm run build)      # 웹 화면: web/dist
-cargo build --release -p workspace-server   # 서버: target/release/kjko-workspace
+cargo build --release -p workspace-server   # 서버: target/release/worktrail
 ```
 
 서버 실행 파일은 빌드할 때 `web/dist` 를 통째로 품습니다. 화면을 다시 빌드했으면 서버도 다시 빌드합니다
-(또는 `KJKO_WEB_DIR=web/dist` 로 폴더를 가리킵니다).
+(또는 `WORKTRAIL_WEB_DIR=web/dist` 로 폴더를 가리킵니다).
 
 비밀번호를 정하고 서버를 켭니다. 데이터 폴더는 항상 같은 절대 경로로 지정합니다.
 
 ```bash
-export KJKO_DATA_DIR=/srv/kjko-workspace
-target/release/kjko-workspace set-password              # 계정 이름은 admin, 8자 이상
-target/release/kjko-workspace serve                     # 0.0.0.0:8787 에서 듣습니다
+export WORKTRAIL_DATA_DIR=/srv/worktrail
+target/release/worktrail set-password              # 계정 이름은 admin, 8자 이상
+target/release/worktrail serve                     # 0.0.0.0:8787 에서 듣습니다
 ```
 
 | 환경 변수 | 기본값 | 뜻 |
 | --- | --- | --- |
-| `KJKO_BIND` | `0.0.0.0:8787` | 듣는 주소 |
-| `KJKO_DATA_DIR` | `./data` | 데이터 폴더 (`workspace.db`, `files/`, `app/`) |
-| `KJKO_TZ` | `Asia/Seoul` | 일지 날짜를 정하는 시간대 |
-| `KJKO_DAY_BOUNDARY_HOUR` | `4` | 하루가 바뀌는 시각. 그 전의 작업은 전날 일지에 들어갑니다 |
-| `KJKO_COOKIE_SECURE` | `false` | HTTPS로 서비스할 때 `true` |
-| `KJKO_WEB_DIR` | 없음 | 실행 파일에 품은 화면 대신 이 폴더의 화면을 씁니다 |
-| `KJKO_MAX_UPLOAD_MB` | `2048` | 첨부 파일 하나의 최대 크기 |
-| `KJKO_SOFFICE` | 없음 | 오피스 문서 미리보기에 쓸 LibreOffice 실행 파일 (PATH에 있으면 생략) |
+| `WORKTRAIL_BIND` | `0.0.0.0:8787` | 듣는 주소 |
+| `WORKTRAIL_DATA_DIR` | `./data` | 데이터 폴더 (`workspace.db`, `files/`, `app/`) |
+| `WORKTRAIL_TZ` | `Asia/Seoul` | 일지 날짜를 정하는 시간대 |
+| `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | 하루가 바뀌는 시각. 그 전의 작업은 전날 일지에 들어갑니다 |
+| `WORKTRAIL_COOKIE_SECURE` | `false` | HTTPS로 서비스할 때 `true` |
+| `WORKTRAIL_WEB_DIR` | 없음 | 실행 파일에 품은 화면 대신 이 폴더의 화면을 씁니다 |
+| `WORKTRAIL_MAX_UPLOAD_MB` | `2048` | 첨부 파일 하나의 최대 크기 |
+| `WORKTRAIL_SOFFICE` | 없음 | 오피스 문서 미리보기에 쓸 LibreOffice 실행 파일 (PATH에 있으면 생략) |
 
 systemd로 계속 켜 두는 예:
 
 ```ini
-# /etc/systemd/system/kjko-workspace.service
+# /etc/systemd/system/worktrail.service
 [Unit]
-Description=kjko's workspace
+Description=worktrail
 After=network.target
 
 [Service]
 User=workspace
-Environment=KJKO_DATA_DIR=/srv/kjko-workspace
-Environment=KJKO_BIND=127.0.0.1:8787
-Environment=KJKO_COOKIE_SECURE=true
-ExecStart=/usr/local/bin/kjko-workspace serve
+Environment=WORKTRAIL_DATA_DIR=/srv/worktrail
+Environment=WORKTRAIL_BIND=127.0.0.1:8787
+Environment=WORKTRAIL_COOKIE_SECURE=true
+ExecStart=/usr/local/bin/worktrail serve
 Restart=on-failure
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-화면이 어떻게 보이는지 먼저 보려면 샘플 데이터를 넣습니다: `kjko-workspace seed-demo` (지우기는 `clear-demo`).
+화면이 어떻게 보이는지 먼저 보려면 샘플 데이터를 넣습니다: `worktrail seed-demo` (지우기는 `clear-demo`).
 
 ## 2. 접속 주소 정하기: IP 또는 도메인
 
@@ -103,7 +101,7 @@ http://192.0.2.10:8787
 서버는 `127.0.0.1` 에서만 듣게 하고, 앞에 HTTPS를 처리하는 리버스 프록시를 둡니다.
 
 ```bash
-KJKO_BIND=127.0.0.1:8787 KJKO_COOKIE_SECURE=true kjko-workspace serve
+WORKTRAIL_BIND=127.0.0.1:8787 WORKTRAIL_COOKIE_SECURE=true worktrail serve
 ```
 
 Caddy 예 (인증서를 자동으로 받습니다):
@@ -137,13 +135,13 @@ server {
 
 ## 3. Claude Code 플러그인 등록
 
-플러그인 `kjko-workspace-journal` 은 Claude Code가 훅을 실행할 때마다 `curl` 로 서버에 기록을 보냅니다.
+플러그인 `worktrail-journal` 은 Claude Code가 훅을 실행할 때마다 `curl` 로 서버에 기록을 보냅니다.
 작업하는 PC에 따로 설치할 프로그램은 없습니다. 자세한 설명은 [plugin/README.md](plugin/README.md).
 
 **먼저 서버에서 토큰을 만듭니다.** 한 번만 출력되니 바로 복사합니다. PC마다 하나씩 만듭니다.
 
 ```bash
-kjko-workspace token new --name 내노트북
+worktrail token new --name 내노트북
 ```
 
 ### 방법 A: 이 저장소를 마켓플레이스로 추가 (터미널의 Claude Code)
@@ -152,26 +150,26 @@ Claude Code 안에서:
 
 ```
 /plugin marketplace add KwangJin-Ko/worktrail
-/plugin install kjko-workspace-journal@kjko-workspace
+/plugin install worktrail-journal@worktrail
 ```
 
 설치할 때 두 값을 묻습니다.
 
 - **서버 주소**: 2절에서 정한 주소. 예: `https://workspace.example.com` 또는 `http://192.0.2.10:8787`
-- **API 토큰**: 위에서 만든 `kjko_...` 값
+- **API 토큰**: 위에서 만든 `wt_...` 값
 
 셸에서 하려면:
 
 ```bash
 claude plugin marketplace add KwangJin-Ko/worktrail
-claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
-read -rs KJKO_TOKEN && printf '{"server_token":"%s"}' "$KJKO_TOKEN" | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; unset KJKO_TOKEN
+claude plugin install worktrail-journal@worktrail --config server_url=https://workspace.example.com
+read -rs WORKTRAIL_TOKEN && printf '{"server_token":"%s"}' "$WORKTRAIL_TOKEN" | claude plugin configure worktrail-journal@worktrail --values-stdin; unset WORKTRAIL_TOKEN
 ```
 
 ### 방법 B: zip을 Claude 앱에 올리기
 
 ```bash
-scripts/package-app-plugin.sh        # dist/kjko-workspace-journal.zip
+scripts/package-app-plugin.sh        # dist/worktrail-journal.zip
 ```
 
 Claude 앱의 **Customize > Plugins > Upload plugin** 에 zip을 올리고, 플러그인 설정에 서버 주소와 토큰을 넣습니다.
@@ -192,10 +190,10 @@ curl -I https://workspace.example.com/mcp
 | 하고 싶은 것 | 방법 |
 | --- | --- |
 | 작업 기록 | 아무것도 하지 않아도 됩니다. 프롬프트, 수정한 파일 경로, 실행한 명령, 테스트 결과, 커밋이 자동으로 쌓입니다 |
-| 이 세션의 작업을 일지에 정리 | "진행 내용 정리해서 적어줘", "업무일지 작성해줘" 또는 `/kjko-workspace-journal:wrap` |
-| 오늘 일지에 메모 한 칸 | `/kjko-workspace-journal:note 메모 내용` |
-| 이 세션만 기록 중지 / 다시 시작 | `/kjko-workspace-journal:pause`, `/kjko-workspace-journal:pause resume` |
-| 플러그인을 쓰기 전의 세션 가져오기 | "이전 세션 가져와줘" 또는 `/kjko-workspace-journal:import` |
+| 이 세션의 작업을 일지에 정리 | "진행 내용 정리해서 적어줘", "업무일지 작성해줘" 또는 `/worktrail-journal:wrap` |
+| 오늘 일지에 메모 한 칸 | `/worktrail-journal:note 메모 내용` |
+| 이 세션만 기록 중지 / 다시 시작 | `/worktrail-journal:pause`, `/worktrail-journal:pause resume` |
+| 플러그인을 쓰기 전의 세션 가져오기 | "이전 세션 가져와줘" 또는 `/worktrail-journal:import` |
 
 - 서버는 프롬프트 앞부분, 파일 경로, 명령과 종료 코드, 테스트 요약, 커밋 제목만 저장하고 나머지는 버립니다.
   저장하기 전에 비밀값처럼 보이는 문자열을 가립니다.
@@ -203,9 +201,9 @@ curl -I https://workspace.example.com/mcp
 - 기본은 모든 프로젝트를 기록합니다. 기록하지 않을 프로젝트는 서버에서 끕니다.
 
 ```bash
-kjko-workspace capture list
-kjko-workspace capture set 프로젝트이름 off
-kjko-workspace capture policy approved_only     # 처음 보는 프로젝트는 켜기 전까지 기록하지 않음
+worktrail capture list
+worktrail capture set 프로젝트이름 off
+worktrail capture policy approved_only     # 처음 보는 프로젝트는 켜기 전까지 기록하지 않음
 ```
 
 - 작업하는 PC가 서버 주소에 닿아야 합니다. 클라우드에서 도는 Claude Code 세션은 서버가 인터넷에서 닿는 주소일 때만 기록됩니다.
@@ -221,13 +219,13 @@ kjko-workspace capture policy approved_only     # 처음 보는 프로젝트는 
 scripts/build-windows-app.sh --publish "바뀐 점"     # Linux에서 교차 빌드 후 <데이터 폴더>/app 에 올림
 ```
 
-- 올린 뒤에는 `<서버 주소>/app/kjko-workspace-app.exe` 로 받을 수 있고, 윈도우 브라우저로 접속하면 오른쪽 아래에 "앱 받기" 버튼이 보입니다.
-- 처음 실행하면 서버 주소를 묻습니다. `KJKO_APP_SERVER` 를 주고 빌드하면 그 주소가 기본값이 됩니다.
+- 올린 뒤에는 `<서버 주소>/app/worktrail-app.exe` 로 받을 수 있고, 윈도우 브라우저로 접속하면 오른쪽 아래에 "앱 받기" 버튼이 보입니다.
+- 처음 실행하면 서버 주소를 묻습니다. `WORKTRAIL_APP_SERVER` 를 주고 빌드하면 그 주소가 기본값이 됩니다.
 - `F11` 로 전체 화면을 켜고 끕니다.
 
 ## 6. 백업과 관리 명령
 
-- 모든 데이터는 `KJKO_DATA_DIR` 안에 있습니다: `workspace.db`(문서와 기록), `files/`(첨부), `app/`(윈도우 앱), `app-signing.key`(앱 업데이트 서명 키).
+- 모든 데이터는 `WORKTRAIL_DATA_DIR` 안에 있습니다: `workspace.db`(문서와 기록), `files/`(첨부), `app/`(윈도우 앱), `app-signing.key`(앱 업데이트 서명 키).
 - **백업**: 서버를 끈 뒤 데이터 폴더를 통째로 복사합니다. 새 실행 파일로 바꾸기 전에도 백업해 두세요(데이터베이스 구조 변경은 시작할 때 자동으로 적용됩니다).
 - **복구**: 서버를 끄고 백업한 폴더를 제자리에 되돌린 뒤 다시 켭니다.
 - `app-signing.key` 를 잃으면 설치된 앱이 이후 업데이트를 거부합니다(앱을 한 번 다시 받아야 합니다).
@@ -247,9 +245,9 @@ scripts/build-windows-app.sh --publish "바뀐 점"     # Linux에서 교차 빌
 
 ```
 crates/core/        서버와 다른 프로그램이 함께 쓰는 부분 (이벤트 모델, 세션 접기, 비밀값 가리기, 앱 배포 서명)
-crates/server/      서버 (실행 파일 kjko-workspace): HTTP API, SQLite, 관리 명령
+crates/server/      서버 (실행 파일 worktrail): HTTP API, SQLite, 관리 명령
 crates/hook/        선택 사항인 네이티브 플러그인의 수집 프로그램
-crates/desktop/     윈도우 앱 (실행 파일 kjko-workspace-app)
+crates/desktop/     윈도우 앱 (실행 파일 worktrail-app)
 web/                웹 화면 (Svelte 5 + Vite)
 plugin/             Claude Code 플러그인: curl 훅, 서버의 /mcp, 스킬 wrap / note / pause / import
 plugin-native/      선택 플러그인: 수집 프로그램을 쓰는 방식

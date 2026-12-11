@@ -4,7 +4,7 @@
 //   plain    기본 입력창: a plain <textarea>, the Hangul IME safety net named in the design (section 9)
 export type EditorMode = 'wysiwyg' | 'source' | 'plain';
 
-const KEY = 'kjko-workspace.editor.mode';
+const KEY = 'worktrail.editor.mode';
 const MODES: readonly EditorMode[] = ['wysiwyg', 'source', 'plain'];
 
 function read(): EditorMode {

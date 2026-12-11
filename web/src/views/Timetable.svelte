@@ -31,7 +31,7 @@
     joined: string;
   }
 
-  const VIEW_KEY = 'kjko-workspace.timetable.view';
+  const VIEW_KEY = 'worktrail.timetable.view';
   const pad2 = (n: number) => String(n).padStart(2, '0');
   const hm = (d: Date) => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
   /** CSS class for boxes that are too low for the normal three rows. */

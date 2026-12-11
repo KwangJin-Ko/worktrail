@@ -3,14 +3,14 @@ name = "workspace-server"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "kjko's workspace server: HTTP API, SQLite storage and maintenance commands"
+description = "worktrail server: HTTP API, SQLite storage and maintenance commands"
 
 [lib]
 name = "workspace_server"
 path = "src/lib.rs"
 
 [[bin]]
-name = "kjko-workspace"
+name = "worktrail"
 path = "src/main.rs"
 
 [dependencies]

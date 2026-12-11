@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use workspace_core::app_release::{Release, is_newer, public_key, sha256_hex, sign};
 
 /// Name the newest build is also kept under, for the first download.
-pub const STABLE_NAME: &str = "kjko-workspace-app.exe";
+pub const STABLE_NAME: &str = "worktrail-app.exe";
 
 pub fn app_dir(cfg: &Config) -> PathBuf {
     cfg.data_dir.join("app")
@@ -42,7 +42,7 @@ fn signing_key(cfg: &Config) -> Result<[u8; 32], String> {
     Ok(key)
 }
 
-/// The public key the app must be built with (`KJKO_APP_PUBKEY`).
+/// The public key the app must be built with (`WORKTRAIL_APP_PUBKEY`).
 pub fn public_key_text(cfg: &Config) -> Result<String, String> {
     Ok(public_key(&signing_key(cfg)?))
 }
@@ -74,7 +74,7 @@ pub fn publish(cfg: &Config, file: &Path, version: &str, notes: Option<String>, 
         }
     }
     let release = Release {
-        file: format!("kjko-workspace-app-{version}.exe"),
+        file: format!("worktrail-app-{version}.exe"),
         size: bytes.len() as u64,
         signature: sign(&signing_key(cfg)?, &version, &sha256),
         sha256,
@@ -141,7 +141,7 @@ mod tests {
         let exe = dir.path().join("build.exe");
         std::fs::write(&exe, b"MZ first").unwrap();
         let r = publish(&cfg, &exe, "v0.2.0", Some("첫 판".into()), "2026-12-11T00:00:00Z".into()).unwrap();
-        assert_eq!((r.version.as_str(), r.file.as_str()), ("0.2.0", "kjko-workspace-app-0.2.0.exe"));
+        assert_eq!((r.version.as_str(), r.file.as_str()), ("0.2.0", "worktrail-app-0.2.0.exe"));
         assert_eq!(verify(&public_key_text(&cfg).unwrap(), &r, b"MZ first"), Ok(()));
         assert_eq!(latest(&cfg), Some(r));
         assert!(app_dir(&cfg).join(STABLE_NAME).exists());
@@ -159,7 +159,7 @@ mod tests {
 
     #[test]
     fn only_program_files_are_handed_out() {
-        assert!(program_name("kjko-workspace-app-0.2.0.exe"));
+        assert!(program_name("worktrail-app-0.2.0.exe"));
         assert!(!program_name("latest.json"));
         assert!(!program_name("../app-signing.key"));
         assert!(!program_name("..exe"));

@@ -1,4 +1,4 @@
-//! Command line of `kjko-workspace-hook`.
+//! Command line of `worktrail-hook`.
 //!
 //! The parser is written by hand: the binary is started for every hook event, and the
 //! `hook` path must not pay for a general argument parser. User-facing text is Korean.
@@ -21,35 +21,35 @@ use std::time::Duration;
 const MAX_STDIN_BYTES: u64 = 64 * 1024 * 1024;
 
 const HELP: &str = "\
-kjko-workspace-hook: Claude Code 작업을 kjko's workspace 업무일지로 보내는 수집 프로그램
+worktrail-hook: Claude Code 작업을 worktrail 업무일지로 보내는 수집 프로그램
 
 사용법:
-  kjko-workspace-hook enable [폴더]            이 프로젝트(git 루트, 없으면 폴더)를 기록 대상으로 추가
-  kjko-workspace-hook disable [폴더]           기록 대상에서 제거
-  kjko-workspace-hook status [--json]          설정, 현재 폴더의 기록 여부, 보관함 상태
-  kjko-workspace-hook login --server 주소 --token 토큰 [--no-check]
-                                     서버 주소와 토큰 저장 (토큰은 '-' 로 표준입력, 또는 KJKO_TOKEN)
-  kjko-workspace-hook flush [--all | 세션ID]   아직 안 보낸 기록을 서버로 전송 (기본: 전부)
-  kjko-workspace-hook render [--today | --date YYYY-MM-DD]
+  worktrail-hook enable [폴더]            이 프로젝트(git 루트, 없으면 폴더)를 기록 대상으로 추가
+  worktrail-hook disable [폴더]           기록 대상에서 제거
+  worktrail-hook status [--json]          설정, 현재 폴더의 기록 여부, 보관함 상태
+  worktrail-hook login --server 주소 --token 토큰 [--no-check]
+                                     서버 주소와 토큰 저장 (토큰은 '-' 로 표준입력, 또는 WORKTRAIL_TOKEN)
+  worktrail-hook flush [--all | 세션ID]   아직 안 보낸 기록을 서버로 전송 (기본: 전부)
+  worktrail-hook render [--today | --date YYYY-MM-DD]
                                      로컬 보관함의 그날 세션을 마크다운으로 출력 (서버 없이 동작)
-  kjko-workspace-hook narrative [manual|auto|nudge]
+  worktrail-hook narrative [manual|auto|nudge]
                                      서술(요약, 한 일, 선택과 이유...) 작성 방식 보기/바꾸기
                                      manual(기본): 세션에서 \"진행 내용 정리해서 적어줘\" 처럼 요청할 때만 작성
                                      auto: 작업이 끝날 때 Stop 훅이 Claude에게 작성을 요청 (턴이 하나 더 생김)
                                      nudge: 작업이 끝날 때 한 줄 안내만 표시
-  kjko-workspace-hook pause [--session ID]     이 세션 기록 중지 (resume 으로 다시 시작)
-  kjko-workspace-hook resume [--session ID]
-  kjko-workspace-hook note 내용...             오늘 일지에 직접 메모 추가
+  worktrail-hook pause [--session ID]     이 세션 기록 중지 (resume 으로 다시 시작)
+  worktrail-hook resume [--session ID]
+  worktrail-hook note 내용...             오늘 일지에 직접 메모 추가
 
 Claude Code가 부르는 명령:
-  kjko-workspace-hook hook <이벤트>            훅 입력(JSON)을 표준입력으로 받아 보관함에 기록
-  kjko-workspace-hook mcp                      stdio MCP 서버 (journal_note 도구)
+  worktrail-hook hook <이벤트>            훅 입력(JSON)을 표준입력으로 받아 보관함에 기록
+  worktrail-hook mcp                      stdio MCP 서버 (journal_note 도구)
 
-환경 변수: KJKO_CONFIG_DIR, KJKO_STATE_DIR (설정/상태 폴더 위치 바꾸기)
+환경 변수: WORKTRAIL_CONFIG_DIR, WORKTRAIL_STATE_DIR (설정/상태 폴더 위치 바꾸기)
 ";
 
 const NO_DIRS: &str = "설정/상태 폴더 위치를 정할 수 없습니다 (홈 폴더를 알 수 없음). \
-HOME 을 설정하거나 KJKO_CONFIG_DIR 와 KJKO_STATE_DIR 를 둘 다 지정하세요. \
+HOME 을 설정하거나 WORKTRAIL_CONFIG_DIR 와 WORKTRAIL_STATE_DIR 를 둘 다 지정하세요. \
 현재 폴더에는 아무것도 쓰지 않습니다.";
 
 fn env_path(name: &str) -> Option<PathBuf> {
@@ -77,7 +77,7 @@ pub fn main() -> i32 {
             return 0;
         }
         "version" | "--version" | "-V" => {
-            println!("kjko-workspace-hook {}", env!("CARGO_PKG_VERSION"));
+            println!("worktrail-hook {}", env!("CARGO_PKG_VERSION"));
             return 0;
         }
         _ => {}
@@ -403,7 +403,7 @@ fn cmd_enable(dirs: &Dirs, rest: &[String], enable: bool) -> i32 {
             let (cfg, _) = Config::load(dirs);
             if cfg.endpoint().is_none() {
                 println!(
-                    "아직 서버가 설정되지 않았습니다. 기록은 로컬 보관함에 쌓이며, `kjko-workspace-hook login --server 주소 --token 토큰` 뒤에 전송됩니다."
+                    "아직 서버가 설정되지 않았습니다. 기록은 로컬 보관함에 쌓이며, `worktrail-hook login --server 주소 --token 토큰` 뒤에 전송됩니다."
                 );
             }
         }
@@ -456,7 +456,7 @@ fn cmd_status(dirs: &Dirs, rest: &[String]) -> i32 {
         return 0;
     }
 
-    println!("kjko-workspace-hook {}", env!("CARGO_PKG_VERSION"));
+    println!("worktrail-hook {}", env!("CARGO_PKG_VERSION"));
     println!("설정 폴더: {}", dirs.config.display());
     println!("상태 폴더: {}", dirs.state.display());
     for e in [cfg_err, proj_err].into_iter().flatten() {
@@ -466,7 +466,7 @@ fn cmd_status(dirs: &Dirs, rest: &[String]) -> i32 {
         (Some(s), Some(t)) if !s.is_empty() && !t.is_empty() => {
             println!("서버: {s} (토큰 {})", mask_token(t))
         }
-        _ => println!("서버: 설정되지 않음 (kjko-workspace-hook login --server 주소 --token 토큰)"),
+        _ => println!("서버: 설정되지 않음 (worktrail-hook login --server 주소 --token 토큰)"),
     }
     println!(
         "서술 방식: {}",
@@ -491,7 +491,7 @@ fn cmd_status(dirs: &Dirs, rest: &[String]) -> i32 {
     match (&cwd, here) {
         (Some(c), Some(p)) => println!("현재 폴더: {} → 기록함 (프로젝트 {})", c.display(), p.name),
         (Some(c), None) => println!(
-            "현재 폴더: {} → 기록하지 않음 (kjko-workspace-hook enable 로 켭니다)",
+            "현재 폴더: {} → 기록하지 않음 (worktrail-hook enable 로 켭니다)",
             c.display()
         ),
         (None, _) => {}
@@ -525,7 +525,7 @@ fn cmd_status(dirs: &Dirs, rest: &[String]) -> i32 {
 fn cmd_login(dirs: &Dirs, rest: &[String]) -> i32 {
     let Some(server_arg) = opt_value(rest, "--server") else {
         eprintln!(
-            "--server 주소가 필요합니다. 예: kjko-workspace-hook login --server http://10.0.0.5:8787 --token kjko_..."
+            "--server 주소가 필요합니다. 예: worktrail-hook login --server http://10.0.0.5:8787 --token wt_..."
         );
         return 2;
     };
@@ -543,11 +543,11 @@ fn cmd_login(dirs: &Dirs, rest: &[String]) -> i32 {
             line.trim().to_string()
         }
         Some(t) => t.trim().to_string(),
-        None => env_string("KJKO_TOKEN").unwrap_or_default(),
+        None => env_string("WORKTRAIL_TOKEN").unwrap_or_default(),
     };
     if token.is_empty() {
         eprintln!(
-            "--token 토큰이 필요합니다 (서버에서 `kjko-workspace token new --name 이름` 으로 만듭니다)."
+            "--token 토큰이 필요합니다 (서버에서 `worktrail token new --name 이름` 으로 만듭니다)."
         );
         return 2;
     }
@@ -568,7 +568,7 @@ fn cmd_login(dirs: &Dirs, rest: &[String]) -> i32 {
                 let me: Value = serde_json::from_str(&resp.body).unwrap_or(Value::Null);
                 if !me.get("username").is_some_and(Value::is_string) {
                     eprintln!(
-                        "그 주소는 200으로 답했지만 kjko's workspace 서버의 응답이 아닙니다. 서버 주소(포트 포함)를 확인하세요. 설정을 저장하지 않았습니다."
+                        "그 주소는 200으로 답했지만 worktrail 서버의 응답이 아닙니다. 서버 주소(포트 포함)를 확인하세요. 설정을 저장하지 않았습니다."
                     );
                     return 1;
                 }
@@ -589,7 +589,7 @@ fn cmd_login(dirs: &Dirs, rest: &[String]) -> i32 {
             }
             Ok(resp) => {
                 eprintln!(
-                    "서버가 예상과 다른 응답을 했습니다 ({}). kjko's workspace 서버 주소가 맞는지 확인하세요. 설정을 저장하지 않았습니다.",
+                    "서버가 예상과 다른 응답을 했습니다 ({}). worktrail 서버 주소가 맞는지 확인하세요. 설정을 저장하지 않았습니다.",
                     resp.status
                 );
                 return 1;
@@ -652,7 +652,7 @@ fn cmd_narrative(dirs: &Dirs, rest: &[String]) -> i32 {
         "{}",
         match mode {
             NarrativeMode::Manual =>
-                "서술 방식: manual. 세션에서 \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\" 처럼 요청하거나 /kjko-workspace-journal:wrap 을 실행할 때 일지 서술을 씁니다. 사실 기록(프롬프트, 파일, 명령, 테스트)은 항상 자동입니다.",
+                "서술 방식: manual. 세션에서 \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\" 처럼 요청하거나 /worktrail-journal:wrap 을 실행할 때 일지 서술을 씁니다. 사실 기록(프롬프트, 파일, 명령, 테스트)은 항상 자동입니다.",
             NarrativeMode::Auto =>
                 "서술 방식: auto. 작업이 끝날 때 Stop 훅이 Claude에게 일지 서술을 요청합니다 (턴이 하나 더 생깁니다). 직접 요청해도 씁니다.",
             NarrativeMode::Nudge =>
@@ -680,7 +680,7 @@ fn cmd_pause(dirs: &Dirs, rest: &[String], pause: bool) -> i32 {
         Ok(()) => {
             if pause {
                 println!(
-                    "이 세션({id})의 기록을 중지했습니다. 이미 기록된 내용은 그대로 남습니다. `kjko-workspace-hook resume` 으로 다시 시작합니다."
+                    "이 세션({id})의 기록을 중지했습니다. 이미 기록된 내용은 그대로 남습니다. `worktrail-hook resume` 으로 다시 시작합니다."
                 );
             } else {
                 println!("이 세션({id})의 기록을 다시 시작했습니다.");
@@ -716,7 +716,7 @@ fn cmd_note(dirs: &Dirs, rest: &[String]) -> i32 {
     }
     if text.trim().is_empty() {
         eprintln!(
-            "메모 내용이 비어 있습니다. 예: kjko-workspace-hook note \"배포 전에 마이그레이션 확인\""
+            "메모 내용이 비어 있습니다. 예: worktrail-hook note \"배포 전에 마이그레이션 확인\""
         );
         return 2;
     }
@@ -781,7 +781,7 @@ mod tests {
     fn small_formatters() {
         assert_eq!(human_bytes(10), "10 B");
         assert_eq!(human_bytes(2048), "2.0 KB");
-        assert!(mask_token("kjko_0123456789abcdef").starts_with("kjko_0123…"));
-        assert!(!mask_token("kjko_0123456789abcdef").contains("abcdef"));
+        assert!(mask_token("wt_0123456789abcdef").starts_with("wt_012345…"));
+        assert!(!mask_token("wt_0123456789abcdef").contains("abcdef"));
     }
 }

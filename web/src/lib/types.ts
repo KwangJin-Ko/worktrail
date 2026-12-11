@@ -1,4 +1,4 @@
-// Wire types for kjko's workspace API v1. Hand-written from docs/api-v1.md - keep the two in sync.
+// Wire types for worktrail API v1. Hand-written from docs/api-v1.md - keep the two in sync.
 
 export type Kind = 'page' | 'task' | 'block' | 'entry' | 'day';
 export type Source = 'manual' | 'claude_code' | 'claude_chat' | 'import';

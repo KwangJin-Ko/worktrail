@@ -2,10 +2,10 @@ import { defineConfig } from 'vitest/config';
 import type { Plugin } from 'vite';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 
-// API target for the dev proxy. Override with KJKO_API=http://host:port
-const apiTarget = process.env.KJKO_API ?? 'http://127.0.0.1:8787';
-// KJKO_MOCK=1 serves an in-memory mock of docs/api-v1.md instead of proxying (dev and preview).
-const useMock = process.env.KJKO_MOCK === '1';
+// API target for the dev proxy. Override with WORKTRAIL_API=http://host:port
+const apiTarget = process.env.WORKTRAIL_API ?? 'http://127.0.0.1:8787';
+// WORKTRAIL_MOCK=1 serves an in-memory mock of docs/api-v1.md instead of proxying (dev and preview).
+const useMock = process.env.WORKTRAIL_MOCK === '1';
 
 function mockApi(): Plugin {
   return {

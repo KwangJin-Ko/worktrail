@@ -36,7 +36,7 @@
   // A new hand-written card lives here until its first save; the server hears nothing before that.
   let newEntry = $state<Item | null>(null);
   // Cards are collapsed to two lines unless "모두 펼치기" is on (remembered) or a card was opened by hand.
-  const EXPAND_KEY = 'kjko-workspace.journal.expandAll';
+  const EXPAND_KEY = 'worktrail.journal.expandAll';
   let expandAll = $state(readExpandAll());
   let openOverride = $state<Record<string, boolean>>({});
   let noteDraft = $state('');
@@ -376,7 +376,7 @@
           {#if !newEntry}
             <StateBox kind="empty" title="이 날의 일지가 비어 있습니다">
               <span>
-                Claude 앱에 기록 플러그인(kjko-workspace-journal)을 추가해 두면, 세션에서 작업한 내용이 여기에 칸으로 자동으로 쌓입니다.
+                Claude 앱에 기록 플러그인(worktrail-journal)을 추가해 두면, 세션에서 작업한 내용이 여기에 칸으로 자동으로 쌓입니다.
               </span>
               <button class="btn" onclick={createEntry}><Icon name="plus" size={14} />직접 작성</button>
             </StateBox>

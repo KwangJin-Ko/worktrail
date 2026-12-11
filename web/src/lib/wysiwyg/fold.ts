@@ -63,7 +63,7 @@ function positionsOf(doc: ProseNode, names: string[]): number[] {
   return out;
 }
 
-const storeName = (key: string): string => `kjko-workspace.fold.${key}`;
+const storeName = (key: string): string => `worktrail.fold.${key}`;
 function load(key: string | undefined): string[] {
   if (!key) return [];
   try {

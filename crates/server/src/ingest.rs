@@ -344,7 +344,7 @@ async fn update_entry(conn: &mut SqliteConnection, old: ItemRec, entry: &FoldedE
     Ok(rec.id)
 }
 
-/// Re-fold every stored session (used by `kjko-workspace reindex`). Returns the number of sessions.
+/// Re-fold every stored session (used by `worktrail reindex`). Returns the number of sessions.
 pub async fn refold_all(conn: &mut SqliteConnection, cfg: &Config) -> ApiResult<usize> {
     let sessions: Vec<String> = sqlx::query_scalar("SELECT DISTINCT session_id FROM session_event ORDER BY session_id")
         .fetch_all(&mut *conn)

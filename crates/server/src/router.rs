@@ -251,7 +251,7 @@ pub async fn serve(state: AppState) -> std::io::Result<()> {
         (None, n) => format!("화면: 실행 파일에 내장 ({n}개 파일)"),
     };
     eprintln!(
-        "kjko-workspace: http://{} 에서 듣는 중 · 데이터 {} · {}",
+        "worktrail: http://{} 에서 듣는 중 · 데이터 {} · {}",
         listener.local_addr()?,
         state.cfg.data_dir.display(),
         ui

@@ -48,12 +48,12 @@ pub const TOOL_MEMO: &str = "journal_memo";
 pub const TOOL_PAUSE: &str = "journal_pause";
 pub const TOOL_TICKET: &str = "create_import_ticket";
 
-const INSTRUCTIONS: &str = "kjko's workspace 업무일지 기록 도구. 세션의 사실(프롬프트, 수정 파일, 명령, 테스트)은 훅이 자동으로 서버에 기록한다. \
+const INSTRUCTIONS: &str = "worktrail 업무일지 기록 도구. 세션의 사실(프롬프트, 수정 파일, 명령, 테스트)은 훅이 자동으로 서버에 기록한다. \
 사용자가 \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\", \"오늘 작업 기록해줘\", \"일지 정리\"처럼 일지 작성을 요청하면 journal_note를 한 번 호출해 \
 세션 전체의 요약·한 일·최종 선택과 이유·테스트·남은 일 다섯 가지를 한국어로 남긴다. 사용자의 요청이 없으면 호출하지 않는다. \
 session_id 에는 세션 시작 안내가 알려 준 값을 넣는다.";
 
-const NOTE_DESCRIPTION: &str = "Claude Code 세션의 작업을 kjko's workspace 업무일지에 서술로 남긴다. \
+const NOTE_DESCRIPTION: &str = "Claude Code 세션의 작업을 worktrail 업무일지에 서술로 남긴다. \
 사용자가 일지 작성을 요청했을 때 한 번 호출한다 (예: \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\", \"오늘 작업 기록해줘\", \"일지 정리\", 또는 wrap 스킬). \
 그런 요청이 없으면 작업 단위가 끝나도 스스로 호출하지 않는다. \
 마지막 한 단계가 아니라 이 세션에서 지금까지 한 작업 전체를 정리한다. \
@@ -71,7 +71,7 @@ fn tools() -> Value {
         note,
         {
             "name": TOOL_MEMO,
-            "title": "kjko's workspace 한 줄 메모",
+            "title": "worktrail 한 줄 메모",
             "description": "사용자가 직접 불러 준 메모를 오늘 업무일지에 한 칸으로 남긴다 (note 스킬). 세션 기록과는 별개의 수동 항목이다. 사용자가 메모를 남겨 달라고 할 때만 호출한다.",
             "inputSchema": {
                 "type": "object",
@@ -85,7 +85,7 @@ fn tools() -> Value {
         },
         {
             "name": TOOL_PAUSE,
-            "title": "kjko's workspace 세션 기록 멈춤",
+            "title": "worktrail 세션 기록 멈춤",
             "description": "지정한 세션의 기록을 멈추거나 다시 켠다 (pause 스킬). 멈춘 동안의 프롬프트·수정·명령은 서버가 받아도 버린다. 사용자가 요청할 때만 호출한다.",
             "inputSchema": {
                 "type": "object",
@@ -98,7 +98,7 @@ fn tools() -> Value {
         },
         {
             "name": TOOL_TICKET,
-            "title": "kjko's workspace 과거 세션 업로드 티켓",
+            "title": "worktrail 과거 세션 업로드 티켓",
             "description": "과거 Claude Code 세션 기록 파일(.jsonl)을 서버에 올릴 때 쓰는 15분짜리 업로드 전용 티켓을 만든다 (import 스킬). 티켓으로는 올리기만 할 수 있고 일지를 읽거나 고칠 수 없다.",
             "inputSchema": {"type": "object", "properties": {}}
         }
@@ -362,7 +362,7 @@ async fn call_tool(caller: &Caller<'_>, params: &Value) -> Result<Value, (i64, S
         Ok(v) => Ok(v),
         // The tool ran and failed: that is a tool result, not a protocol error.
         Err(e) => {
-            eprintln!("kjko-workspace: mcp tool {name} failed: {e:?}");
+            eprintln!("worktrail: mcp tool {name} failed: {e:?}");
             Ok(text_result("서버에서 처리하지 못했습니다. 잠시 뒤 다시 시도해 주세요.", true))
         }
     }
@@ -381,7 +381,7 @@ async fn handle_message(caller: &Caller<'_>, msg: &Value) -> Option<Value> {
                 json!({
                     "protocolVersion": negotiate_version(asked),
                     "capabilities": {"tools": {"listChanged": false}},
-                    "serverInfo": {"name": "kjko-workspace", "title": "kjko's workspace 업무일지", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": "worktrail", "title": "worktrail 업무일지", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": INSTRUCTIONS,
                 }),
             )
@@ -410,7 +410,7 @@ pub async fn post(State(state): State<AppState>, headers: HeaderMap, body: Bytes
         Some(token) => match auth::token_id(&state.db, token).await {
             Ok(id) => id,
             Err(e) => {
-                eprintln!("kjko-workspace: mcp auth failed: {e}");
+                eprintln!("worktrail: mcp auth failed: {e}");
                 return status_only(StatusCode::INTERNAL_SERVER_ERROR);
             }
         },
@@ -419,7 +419,7 @@ pub async fn post(State(state): State<AppState>, headers: HeaderMap, body: Bytes
     let Some(token_id) = token_id else {
         let mut resp = json_body(StatusCode::UNAUTHORIZED, &rpc_error(&Value::Null, -32001, "unauthorized"));
         resp.headers_mut()
-            .insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"kjko-workspace\""));
+            .insert(WWW_AUTHENTICATE, HeaderValue::from_static("Bearer realm=\"worktrail\""));
         return resp;
     };
     if let Some(version) = headers.get("mcp-protocol-version").and_then(|v| v.to_str().ok())

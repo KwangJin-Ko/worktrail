@@ -1,4 +1,4 @@
-//! `kjko-workspace seed-demo` / `kjko-workspace clear-demo`: clearly marked Korean sample data.
+//! `worktrail seed-demo` / `worktrail clear-demo`: clearly marked Korean sample data.
 //!
 //! Every row created here is stamped in the internal column `item.demo_at` (migration 0004),
 //! which nothing else can set; `clear-demo` goes by that stamp only. The tag `샘플` is there
@@ -474,7 +474,7 @@ fn demo_sessions() -> Vec<DemoSession> {
                     Narr {
                         summary: "단일 계정 로그인과 쿠키 세션 구현",
                         done: &[
-                            "`kjko-workspace set-password` 로만 계정을 만든다",
+                            "`worktrail set-password` 로만 계정을 만든다",
                             "세션 쿠키는 HttpOnly, SameSite=Lax",
                             "쿠키로 온 변경 요청은 Origin 이 Host 와 같아야 한다",
                         ],
@@ -1369,7 +1369,7 @@ async fn seed_tx(conn: &mut SqliteConnection, cfg: &Config) -> ApiResult<SeedRep
         cfg,
         &obj(json!({
             "kind": "day", "local_date": today, "title": "오늘 메모 (샘플)", "tags": [DEMO_TAG],
-            "body_md": "- 오전: 웹 화면 연결 준비\n- 오후 4시: 주간 회의\n- 샘플 데이터는 `kjko-workspace clear-demo` 로 지울 수 있다\n",
+            "body_md": "- 오전: 웹 화면 연결 준비\n- 오후 4시: 주간 회의\n- 샘플 데이터는 `worktrail clear-demo` 로 지울 수 있다\n",
         })),
     )
     .await?;
@@ -1481,8 +1481,8 @@ const PAGE_START: &str = r#"# workspace 시작하기
 ## 샘플 지우기
 
 ```sh
-kjko-workspace clear-demo     # 태그 '샘플' 항목과 샘플 세션만 지운다
-kjko-workspace seed-demo      # 다시 넣는다 (오늘 날짜 기준)
+worktrail clear-demo     # 태그 '샘플' 항목과 샘플 세션만 지운다
+worktrail seed-demo      # 다시 넣는다 (오늘 날짜 기준)
 ```
 
 관련 문서: [[프로젝트 노트 (샘플)]], [[한국어 검색 메모 (샘플)]]

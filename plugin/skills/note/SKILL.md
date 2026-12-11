@@ -1,14 +1,14 @@
 ---
-description: 오늘 kjko's workspace 업무일지에 직접 쓴 메모 한 칸을 추가합니다. 사용자가 "일지에 메모해 줘", "이거 오늘 일지에 적어 둬"라고 할 때 사용합니다.
+description: 오늘 worktrail 업무일지에 직접 쓴 메모 한 칸을 추가합니다. 사용자가 "일지에 메모해 줘", "이거 오늘 일지에 적어 둬"라고 할 때 사용합니다.
 argument-hint: "메모 내용"
 ---
 
-사용자의 메모를 오늘 kjko's workspace 업무일지에 추가합니다.
+사용자의 메모를 오늘 worktrail 업무일지에 추가합니다.
 
 메모 내용: $ARGUMENTS
 
 1. 메모 내용이 비어 있으면 무엇을 적을지 사용자에게 물어봅니다.
-2. `mcp__plugin_kjko-workspace-journal_journal__journal_memo` 도구를 한 번 호출합니다.
+2. `mcp__plugin_worktrail-journal_journal__journal_memo` 도구를 한 번 호출합니다.
    - `text`: 메모 내용 그대로. 첫 줄이 제목이 됩니다.
    - `session_id`: `${CLAUDE_SESSION_ID}` (어느 프로젝트의 메모인지 알아내는 데만 쓰입니다)
 3. 도구가 답한 결과를 한 줄로 알려 줍니다.

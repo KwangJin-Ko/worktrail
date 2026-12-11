@@ -1,4 +1,4 @@
-//! `kjko-workspace-hook mcp`: a minimal stdio MCP server with one tool, `journal_note`.
+//! `worktrail-hook mcp`: a minimal stdio MCP server with one tool, `journal_note`.
 //!
 //! The tool only appends a `narrative` event to the outbox of the current session (design
 //! 7.3); it works with the server down and the next Stop hook sends it.
@@ -42,7 +42,7 @@ pub struct McpEnv<'a> {
 
 /// When to call the tool. The same wording serves every narrative mode: the default mode
 /// has no Stop-hook request, so only the owner's request applies there.
-const TOOL_DESCRIPTION: &str = "이번 Claude Code 세션의 작업을 kjko's workspace 업무일지에 서술로 남긴다. \
+const TOOL_DESCRIPTION: &str = "이번 Claude Code 세션의 작업을 worktrail 업무일지에 서술로 남긴다. \
 사용자가 일지 작성을 요청했을 때 한 번 호출한다 (예: \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\", \"오늘 작업 기록해줘\", \"일지 정리\", 또는 wrap 스킬). \
 Stop 훅이 이 도구 호출을 요청한 경우에도 호출한다. 그런 요청이 없으면 작업 단위가 끝나도 스스로 호출하지 않는다. \
 마지막 한 단계가 아니라 이 세션에서 지금까지 한 작업 전체를 정리한다. \
@@ -50,7 +50,7 @@ Stop 훅이 이 도구 호출을 요청한 경우에도 호출한다. 그런 요
 같은 세션에서 다시 호출하면 summary·tests_note·remaining은 새 값으로 바뀌고 done·decisions·tags는 기존 것에 더해진다.";
 
 /// Server-level instructions returned by `initialize`.
-const SERVER_INSTRUCTIONS: &str = "kjko's workspace 업무일지 기록 도구. 세션의 사실(프롬프트, 수정 파일, 명령, 테스트)은 훅이 자동으로 기록한다. \
+const SERVER_INSTRUCTIONS: &str = "worktrail 업무일지 기록 도구. 세션의 사실(프롬프트, 수정 파일, 명령, 테스트)은 훅이 자동으로 기록한다. \
 사용자가 \"진행 내용 정리해서 적어줘\", \"업무일지 작성해줘\", \"오늘 작업 기록해줘\", \"일지 정리\"처럼 일지 작성을 요청하면 journal_note를 한 번 호출해 \
 세션 전체의 요약·한 일·최종 선택과 이유·테스트·남은 일을 한국어로 남긴다. 사용자나 Stop 훅의 요청이 없으면 호출하지 않는다.";
 
@@ -75,7 +75,7 @@ pub fn resolve_session(env: &McpEnv, arg: Option<&str>) -> Result<(String, Via),
     {
         if outbox::is_paused(dirs, id) {
             return Err(
-                "이 세션은 기록이 일시 중지되어 있습니다 (kjko-workspace-hook resume 으로 다시 켭니다)."
+                "이 세션은 기록이 일시 중지되어 있습니다 (worktrail-hook resume 으로 다시 켭니다)."
                     .into(),
             );
         }
@@ -99,7 +99,7 @@ pub fn resolve_session(env: &McpEnv, arg: Option<&str>) -> Result<(String, Via),
         .as_deref()
         .and_then(|d| projects.find_resolving(d));
     let Some(project) = project else {
-        return Err("이 프로젝트는 kjko's workspace 기록이 켜져 있지 않습니다. 프로젝트 폴더에서 `kjko-workspace-hook enable` 을 실행하면 기록을 시작합니다.".into());
+        return Err("이 프로젝트는 worktrail 기록이 켜져 있지 않습니다. 프로젝트 폴더에서 `worktrail-hook enable` 을 실행하면 기록을 시작합니다.".into());
     };
     let now = SystemTime::now();
     for s in ob.sessions() {
@@ -120,7 +120,7 @@ pub fn resolve_session(env: &McpEnv, arg: Option<&str>) -> Result<(String, Via),
             return Ok((s.session_id, Via::RecentInProject));
         }
     }
-    Err("이 프로젝트에서 기록 중인 세션을 찾지 못했습니다. 세션을 시작한 뒤에 kjko's workspace 기록을 켰다면 프롬프트를 한 번 보낸 다음 다시 호출하세요.".into())
+    Err("이 프로젝트에서 기록 중인 세션을 찾지 못했습니다. 세션을 시작한 뒤에 worktrail 기록을 켰다면 프롬프트를 한 번 보낸 다음 다시 호출하세요.".into())
 }
 
 fn call_journal_note(env: &McpEnv, args: &Value) -> Value {
@@ -189,7 +189,7 @@ pub fn handle_message(env: &McpEnv, msg: &Value) -> Option<Value> {
                 json!({
                     "protocolVersion": version,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": crate::PLUGIN_NAME, "title": "kjko's workspace 업무일지", "version": env!("CARGO_PKG_VERSION")},
+                    "serverInfo": {"name": crate::PLUGIN_NAME, "title": "worktrail 업무일지", "version": env!("CARGO_PKG_VERSION")},
                     "instructions": SERVER_INSTRUCTIONS
                 }),
             )
@@ -337,7 +337,7 @@ mod tests {
         assert!(lines[0]["result"]["capabilities"]["tools"].is_object());
         assert_eq!(
             lines[0]["result"]["serverInfo"]["name"],
-            "kjko-workspace-journal"
+            "worktrail-journal"
         );
 
         let tool = &lines[1]["result"]["tools"][0];
@@ -494,7 +494,7 @@ mod tests {
         assert!(
             resolve_session(&env_with(None, Some(PathBuf::from("/not/enabled"))), None)
                 .unwrap_err()
-                .contains("kjko-workspace-hook enable")
+                .contains("worktrail-hook enable")
         );
 
         start_session(&dirs, &root, "old");

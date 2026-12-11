@@ -56,7 +56,7 @@ impl IntoResponse for ApiError {
             ApiError::Validation(m) => (StatusCode::UNPROCESSABLE_ENTITY, "validation", m, None),
             ApiError::TooLarge(m) => (StatusCode::PAYLOAD_TOO_LARGE, "too_large", m, None),
             ApiError::Internal(m) => {
-                eprintln!("kjko-workspace: internal error: {m}");
+                eprintln!("worktrail: internal error: {m}");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "internal",

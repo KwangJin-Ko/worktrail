@@ -8,7 +8,7 @@
 //! The response body is hook output: for `SessionStart` a JSON object that adds one short
 //! paragraph to Claude's context, for every other event nothing. A request that carries
 //! nothing to record (unknown event, no session id, project switched off) is still `200`
-//! with an empty body, so a hook never shows an error for it. `X-Kjko-Capture` says what
+//! with an empty body, so a hook never shows an error for it. `X-Worktrail-Capture` says what
 //! happened.
 //!
 //! What this route cannot know (the native client reads it from the working tree): the
@@ -38,9 +38,11 @@ use workspace_core::{SessionEvent, event_kind};
 /// Optional request header: the folder the session was started in (`CLAUDE_PROJECT_DIR`).
 /// Without it the `cwd` of the hook input names the project, which changes when Claude
 /// changes directory before the first recorded event.
-pub const PROJECT_DIR_HEADER: &str = "x-kjko-project-dir";
+pub const PROJECT_DIR_HEADER: &str = "x-worktrail-project-dir";
+/// The same header as plugins installed before the rename send it.
+const EARLIER_PROJECT_DIR_HEADER: &str = "x-kjko-project-dir";
 /// Response header: `recorded`, `duplicate`, `ignored`, `off`, `pending` or `paused`.
-pub const CAPTURE_HEADER: &str = "x-kjko-capture";
+pub const CAPTURE_HEADER: &str = "x-worktrail-capture";
 
 /// Largest hook input accepted.
 pub const MAX_BODY_BYTES: usize = 64 * 1024 * 1024;
@@ -265,7 +267,7 @@ fn not_recording_hint(decision: Decision, project: &str, session_id: &str) -> St
         Decision::Paused | Decision::Record => "작업 기록을 잠시 멈췄습니다",
     };
     format!(
-        "kjko 작업 일지: 이 프로젝트({project})는 {why} (세션 ID: {session_id}). 이 세션에서는 `{tool}` 도구를 호출하지 마세요.",
+        "worktrail 업무일지: 이 프로젝트({project})는 {why} (세션 ID: {session_id}). 이 세션에서는 `{tool}` 도구를 호출하지 마세요.",
         tool = journal_tool::full_tool_name()
     )
 }
@@ -275,6 +277,7 @@ fn not_recording_hint(decision: Decision, project: &str, session_id: &str) -> St
 fn project_dir<'a>(headers: &'a HeaderMap, input: &'a Value) -> Option<&'a str> {
     let from_header = headers
         .get(PROJECT_DIR_HEADER)
+        .or_else(|| headers.get(EARLIER_PROJECT_DIR_HEADER))
         .and_then(|v| std::str::from_utf8(v.as_bytes()).ok())
         .map(str::trim)
         // An unexpanded `${CLAUDE_PROJECT_DIR}` means the variable was not set.

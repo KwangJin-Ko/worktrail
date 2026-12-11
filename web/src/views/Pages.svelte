@@ -21,8 +21,8 @@
   import TagInput from '../components/TagInput.svelte';
 
   const SAVE_DELAY_MS = 900;
-  const EXPANDED_KEY = 'kjko-workspace.pages.expanded';
-  const STASH_PREFIX = 'kjko-workspace.pages.draft.';
+  const EXPANDED_KEY = 'worktrail.pages.expanded';
+  const STASH_PREFIX = 'worktrail.pages.draft.';
   const norm = (s: string) => s.normalize('NFC');
 
   // The tree is the light list (no bodies); the body of the open page is fetched on its own.
@@ -910,7 +910,7 @@
             onsave={() => save()}
             {knownTitles}
             foldKey={current.id}
-            storageKey="kjko-workspace.editor.page"
+            storageKey="worktrail.editor.page"
             ariaLabel="문서 본문"
             placeholder="내용을 쓰세요. # 제목, - 목록, [ ] 할 일, ``` 코드처럼 입력하면 바로 서식이 됩니다. [[다른 문서 제목]] 으로 문서를 연결합니다."
           />

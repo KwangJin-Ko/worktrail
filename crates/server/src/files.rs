@@ -18,7 +18,7 @@ use tokio_util::io::ReaderStream;
 use workspace_core::text::nfc_string;
 use workspace_core::time::{fmt_ts, now_ms};
 
-/// Largest file taken (`KJKO_MAX_UPLOAD_MB` changes it).
+/// Largest file taken (`WORKTRAIL_MAX_UPLOAD_MB` changes it).
 pub const DEFAULT_MAX_UPLOAD_MB: u64 = 2048;
 const NAME_MAX_CHARS: usize = 200;
 const CONVERT_TIMEOUT_SECS: u64 = 180;
@@ -28,7 +28,7 @@ pub fn files_dir(state: &AppState) -> PathBuf {
 }
 
 fn max_upload_bytes() -> u64 {
-    std::env::var("KJKO_MAX_UPLOAD_MB")
+    std::env::var("WORKTRAIL_MAX_UPLOAD_MB")
         .ok()
         .and_then(|v| v.trim().parse::<u64>().ok())
         .filter(|n| *n > 0)
@@ -276,9 +276,9 @@ pub async fn get_file(
     send_file(&files_dir(&state).join(&id), mime, disposition(kind, &name), &headers).await
 }
 
-/// The LibreOffice program: `KJKO_SOFFICE`, or `soffice` / `libreoffice` on the PATH.
+/// The LibreOffice program: `WORKTRAIL_SOFFICE`, or `soffice` / `libreoffice` on the PATH.
 fn soffice() -> Option<PathBuf> {
-    if let Some(p) = std::env::var_os("KJKO_SOFFICE").filter(|v| !v.is_empty()) {
+    if let Some(p) = std::env::var_os("WORKTRAIL_SOFFICE").filter(|v| !v.is_empty()) {
         let p = PathBuf::from(p);
         return p.is_file().then_some(p);
     }

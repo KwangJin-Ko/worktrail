@@ -1,4 +1,4 @@
-//! Blocking HTTP calls to the kjko-workspace server (flush and login only; never on the hook path).
+//! Blocking HTTP calls to the worktrail server (flush and login only; never on the hook path).
 
 use std::time::Duration;
 
@@ -31,7 +31,7 @@ fn agent(timeout: Duration) -> ureq::Agent {
 fn check_scheme(url: &str) -> Result<(), String> {
     if url.starts_with("https://") && !cfg!(feature = "https") {
         return Err(
-            "이 kjko-workspace-hook은 HTTPS 지원 없이 빌드되었습니다 (cargo build --features https)".into(),
+            "이 worktrail-hook은 HTTPS 지원 없이 빌드되었습니다 (cargo build --features https)".into(),
         );
     }
     Ok(())
