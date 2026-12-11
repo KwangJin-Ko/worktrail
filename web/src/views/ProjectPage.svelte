@@ -5,6 +5,7 @@
 
 <script lang="ts">
   import { APP_NAME } from '../lib/brand';
+  import { isKorean, tr } from '../lib/i18n';
   // One project: what was done here and how. The note on top, then the sessions (newest first) as a
   // timeline; each session opens into its days. Beside it: the board counts, the project's tasks and
   // documents, and the files that were edited most.
@@ -26,7 +27,13 @@
 
   let { name }: { name: string } = $props();
 
-  const NOTE_PLACEHOLDER = '이 프로젝트가 무엇이고 지금 어디까지 왔는지 적어 두세요';
+  const NOTE_PLACEHOLDER = tr('이 프로젝트가 무엇이고 지금 어디까지 왔는지 적어 두세요');
+  // The section name is plural in English; the same Korean word is the singular field label elsewhere.
+  const PROJECTS_TITLE = isKorean ? '프로젝트' : 'Projects';
+  // The words around a value that is set in bold.
+  const sessionsParts = tr('{n} 세션').split('{n}');
+  const entriesParts = tr('{n} 일지 칸').split('{n}');
+  const activeParts = tr('활동 {time}').split('{time}');
   const FILES_SHOWN = 8;
 
   let data = $state<ProjectDetail | null>(null);
@@ -51,9 +58,9 @@
     try {
       const project = await api.setProjectHidden(name, hidden);
       data = { ...data, project: { ...data.project, hidden: project.hidden } };
-      toast(hidden ? '숨겼습니다. 일지·보드·타임테이블·간트·검색에 나오지 않습니다.' : '다시 보이게 했습니다.');
+      toast(hidden ? tr('숨겼습니다. 일지·보드·타임테이블·간트·검색에 나오지 않습니다.') : tr('다시 보이게 했습니다.'));
     } catch (e) {
-      toastError(e, '바꾸지 못했습니다.');
+      toastError(e, tr('바꾸지 못했습니다.'));
     } finally {
       hideBusy = false;
     }
@@ -83,7 +90,7 @@
     return () => ctl.abort();
   });
   $effect(() => {
-    document.title = `${label} · 프로젝트 · ${APP_NAME}`;
+    document.title = `${label} · ${PROJECTS_TITLE} · ${APP_NAME}`;
   });
 
   const p = $derived(data?.project ?? null);
@@ -92,7 +99,7 @@
   const files = $derived(allFiles ? (data?.top_files ?? []) : (data?.top_files ?? []).slice(0, FILES_SHOWN));
   const others = $derived((data?.items ?? []).filter((i) => i.kind !== 'entry'));
   const handEntries = $derived((data?.items ?? []).filter((i) => i.kind === 'entry'));
-  const sessionTitle = (s: SessionSummary) => s.title || s.entries[0]?.title || '제목 없는 세션';
+  const sessionTitle = (s: SessionSummary) => s.title || s.entries[0]?.title || tr('제목 없는 세션');
 
   // ---- note ----
   function preloadNoteEditor(): void {
@@ -110,8 +117,8 @@
     } catch (e) {
       if (e instanceof ApiError && e.code === 'conflict' && e.current) {
         data.note = e.current;
-        toast('메모가 다른 곳에서 먼저 바뀌었습니다. 입력한 내용은 그대로 두었으니 확인 후 다시 저장하세요.', 'error');
-      } else toastError(e, '프로젝트 메모를 저장하지 못했습니다.');
+        toast(tr('메모가 다른 곳에서 먼저 바뀌었습니다. 입력한 내용은 그대로 두었으니 확인 후 다시 저장하세요.'), 'error');
+      } else toastError(e, tr('프로젝트 메모를 저장하지 못했습니다.'));
     } finally {
       noteSaving = false;
     }
@@ -131,7 +138,7 @@
         if (saved.work_state) p.work_states[saved.work_state] += 1;
       }
     } catch (e) {
-      toastError(e, '진행 상태를 바꾸지 못했습니다.');
+      toastError(e, tr('진행 상태를 바꾸지 못했습니다.'));
     }
   }
 
@@ -153,14 +160,14 @@
       await api.renameProject(name, target);
       renaming = false;
       void loadLookups(true);
-      toast(mergeInto ? `‘${name}’ 을 ‘${target}’ 에 합쳤습니다.` : `프로젝트 이름을 ‘${target}’ 로 바꿨습니다.`);
+      toast(mergeInto ? tr('‘{from}’ 을 ‘{target}’ 에 합쳤습니다.', { from: name, target }) : tr('프로젝트 이름을 ‘{target}’ 로 바꿨습니다.', { target }));
       navigate(projectHref(target), { replace: true });
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) {
         renameUnsupported = true;
         renaming = false;
-        toast('이 서버에서는 프로젝트 이름을 바꿀 수 없습니다.', 'error');
-      } else toastError(e, '이름을 바꾸지 못했습니다.');
+        toast(tr('이 서버에서는 프로젝트 이름을 바꿀 수 없습니다.'), 'error');
+      } else toastError(e, tr('이름을 바꾸지 못했습니다.'));
     } finally {
       renameBusy = false;
     }
@@ -169,51 +176,51 @@
 
 <div class="view">
   <div class="view-head">
-    <a class="btn ghost small back" href="/projects"><Icon name="left" size={12} />프로젝트</a>
+    <a class="btn ghost small back" href="/projects"><Icon name="left" size={12} />{PROJECTS_TITLE}</a>
     <h1 class="view-title">{label}</h1>
     {#if p?.capture_state}
       <span class={`cap c-${p.capture_state}`} title={CAPTURE_LABEL[p.capture_state].title}>{CAPTURE_LABEL[p.capture_state].label}</span>
     {/if}
-    {#if p?.hidden}<span class="hid" title="일지·보드·타임테이블·간트·검색에 나오지 않습니다">숨김</span>{/if}
+    {#if p?.hidden}<span class="hid" title={tr('일지·보드·타임테이블·간트·검색에 나오지 않습니다')}>{tr('숨김')}</span>{/if}
     <span class="spacer"></span>
     {#if name !== ''}
-      <a class="btn small" href={boardHref(name)}><Icon name="board" size={13} />보드에서 보기</a>
+      <a class="btn small" href={boardHref(name)}><Icon name="board" size={13} />{tr('보드에서 보기')}</a>
       {#if p}
-        <button class="btn ghost small" disabled={hideBusy} onclick={() => void setHidden(!p.hidden)} title={p.hidden ? '다른 화면에 다시 나오게 합니다' : '일지·보드·타임테이블·간트·검색에서 빼 둡니다. 기록은 남습니다.'}>
-          <Icon name={p.hidden ? 'show' : 'hide'} size={13} />{p.hidden ? '다시 보이기' : '숨기기'}
+        <button class="btn ghost small" disabled={hideBusy} onclick={() => void setHidden(!p.hidden)} title={p.hidden ? tr('다른 화면에 다시 나오게 합니다') : tr('일지·보드·타임테이블·간트·검색에서 빼 둡니다. 기록은 남습니다.')}>
+          <Icon name={p.hidden ? 'show' : 'hide'} size={13} />{p.hidden ? tr('다시 보이기') : tr('숨기기')}
         </button>
       {/if}
       {#if !renameUnsupported && p}
-        <button class="btn ghost small" onclick={openRename} title="이름을 바꾸거나 다른 프로젝트에 합칩니다"><Icon name="edit" size={13} />이름 바꾸기</button>
+        <button class="btn ghost small" onclick={openRename} title={tr('이름을 바꾸거나 다른 프로젝트에 합칩니다')}><Icon name="edit" size={13} />{tr('이름 바꾸기')}</button>
       {/if}
     {/if}
   </div>
 
   <div class="view-body">
     {#if error && error instanceof ApiError && error.status === 404}
-      <StateBox kind="empty" title="프로젝트를 찾을 수 없습니다">
-        <span>‘{label}’ 이름으로 된 항목이 없습니다. 이름이 바뀌었거나 합쳐졌을 수 있습니다.</span>
-        <a class="btn small" href="/projects">프로젝트 목록으로</a>
+      <StateBox kind="empty" title={tr('프로젝트를 찾을 수 없습니다')}>
+        <span>{tr('‘{name}’ 이름으로 된 항목이 없습니다. 이름이 바뀌었거나 합쳐졌을 수 있습니다.', { name: label })}</span>
+        <a class="btn small" href="/projects">{tr('프로젝트 목록으로')}</a>
       </StateBox>
     {:else if error && !data}
-      <StateBox kind="error" title="프로젝트를 불러오지 못했습니다" {error} onretry={() => (reloadTick += 1)} />
+      <StateBox kind="error" title={tr('프로젝트를 불러오지 못했습니다')} {error} onretry={() => (reloadTick += 1)} />
     {:else if !data || !p}
-      <StateBox kind="loading" title="프로젝트 불러오는 중…" />
+      <StateBox kind="loading" title={tr('프로젝트 불러오는 중…')} />
     {:else}
       <div class="page">
         <header class="facts">
           {#if p.root}<span class="mono root" title={p.root}>{shortPath(p.root, 5)}</span>{/if}
           {#if p.first_at}<span>{periodText(p.first_at, p.last_at, zone, -1)}</span>{/if}
-          <span><strong>{p.sessions}</strong> 세션</span>
-          <span><strong>{p.entries}</strong> 일지 칸</span>
-          <span>활동 <strong>{fmtMinutes(p.active_minutes)}</strong></span>
+          <span>{sessionsParts[0]}<strong>{p.sessions}</strong>{sessionsParts[1] ?? ''}</span>
+          <span>{entriesParts[0]}<strong>{p.entries}</strong>{entriesParts[1] ?? ''}</span>
+          <span>{activeParts[0]}<strong>{fmtMinutes(p.active_minutes)}</strong>{activeParts[1] ?? ''}</span>
         </header>
 
         <section class="note" aria-labelledby="note-label">
           <div class="sec-head">
-            <h2 id="note-label">프로젝트 메모 {noteSaving ? '· 저장 중…' : ''}</h2>
+            <h2 id="note-label">{noteSaving ? tr('프로젝트 메모 · 저장 중…') : tr('프로젝트 메모')}</h2>
             <span class="spacer"></span>
-            {#if data.note}<a class="faint small" href={`/pages/${encodeURIComponent(data.note.id)}`}>문서로 열기</a>{/if}
+            {#if data.note}<a class="faint small" href={`/pages/${encodeURIComponent(data.note.id)}`}>{tr('문서로 열기')}</a>{/if}
           </div>
           <div class="note-box">
             {#if noteEditing}
@@ -224,7 +231,7 @@
                 onchange={(v) => (noteDraft = v)}
                 onblur={saveNote}
                 onsave={saveNote}
-                ariaLabel="프로젝트 메모"
+                ariaLabel={tr('프로젝트 메모')}
                 placeholder={NOTE_PLACEHOLDER}
               />
             {:else}
@@ -254,7 +261,7 @@
         <div class="cols">
           <section class="main" aria-labelledby="sessions-label">
             <div class="sec-head">
-              <h2 id="sessions-label">세션 <span class="faint">{data.sessions.length}</span></h2>
+              <h2 id="sessions-label">{isKorean ? '세션' : 'Sessions'} <span class="faint">{data.sessions.length}</span></h2>
               <span class="spacer"></span>
               {#if data.sessions.length > 1}
                 {@const allOpen = data.sessions.every((s) => openSessions[s.session_id])}
@@ -264,13 +271,13 @@
                     for (const s of data!.sessions) openSessions[s.session_id] = !allOpen;
                   }}
                 >
-                  <Icon name={allOpen ? 'down' : 'right'} size={11} />{allOpen ? '모두 접기' : '모두 펼치기'}
+                  <Icon name={allOpen ? 'down' : 'right'} size={11} />{allOpen ? tr('모두 접기') : tr('모두 펼치기')}
                 </button>
               {/if}
             </div>
 
             {#if data.sessions.length === 0}
-              <p class="none faint">이 프로젝트에서 기록된 세션이 없습니다.</p>
+              <p class="none faint">{tr('이 프로젝트에서 기록된 세션이 없습니다.')}</p>
             {:else}
               <ol class="timeline">
                 {#each data.sessions as s (s.session_id)}
@@ -286,12 +293,12 @@
                             <span class="stitle">{sessionTitle(s)}</span>
                             <span class="marks">
                               {#if s.has_narrative}
-                                <span class="badge edited" title="세션에서 정리한 글이 있습니다">정리 글</span>
+                                <span class="badge edited" title={tr('세션에서 정리한 글이 있습니다')}>{tr('정리 글')}</span>
                               {:else}
-                                <span class="badge" title="정리한 글 없이 기록된 사실만 있습니다">서술 없음</span>
+                                <span class="badge" title={tr('정리한 글 없이 기록된 사실만 있습니다')}>{tr('서술 없음')}</span>
                               {/if}
                               {#if s.origin !== 'live'}
-                                <span class="badge" title="지난 세션 기록 파일에서 가져왔습니다">{s.origin === 'import' ? '가져옴' : '일부 가져옴'}</span>
+                                <span class="badge" title={tr('지난 세션 기록 파일에서 가져왔습니다')}>{s.origin === 'import' ? tr('가져옴') : tr('일부 가져옴')}</span>
                               {/if}
                             </span>
                           </span>
@@ -299,7 +306,7 @@
                             {sessionPeriod(s, zone, nowYear)}{#if s.branch}<span class="branch">{' · '}{s.branch}</span>{/if}
                           </span>
                           {#if s.summary && s.summary.trim() !== sessionTitle(s).trim()}
-                            <span class="summary">{#if !s.has_narrative}<span class="faint">첫 요청 · </span>{/if}{s.summary}</span>
+                            <span class="summary">{#if !s.has_narrative}<span class="faint">{tr('첫 요청')}{' · '}</span>{/if}{s.summary}</span>
                           {/if}
                         </button>
                       </h3>
@@ -312,12 +319,12 @@
                         <ul class="days">
                           {#each s.entries as e, i (e.id)}
                             <li>
-                              <a class="day mono" href={itemHref(e)} title="이 날의 일지에서 칸 열기">
-                                {e.local_date ? fmtDateShort(e.local_date) : '날짜 없음'}
+                              <a class="day mono" href={itemHref(e)} title={tr('이 날의 일지에서 칸 열기')}>
+                                {e.local_date ? fmtDateShort(e.local_date) : tr('날짜 없음')}
                               </a>
                               <span class="time mono faint">{fmtTimeRange(e.start_at, e.end_at, zone)}</span>
                               <a class="dtitle" href={itemHref(e)}>{dayTitle(e.title, s.entries.length > 1 ? sessionTitle(s) : null, i)}</a>
-                              {#if e.status === 'trivial'}<span class="badge">사소함</span>{/if}
+                              {#if e.status === 'trivial'}<span class="badge">{tr('사소함')}</span>{/if}
                               <WorkStateControl value={e.work_state} onchange={(st) => setState(e, st)} />
                             </li>
                           {/each}
@@ -332,11 +339,11 @@
 
           <aside class="side">
             <section aria-labelledby="board-label">
-              <div class="sec-head"><h2 id="board-label">보드</h2></div>
+              <div class="sec-head"><h2 id="board-label">{tr('보드')}</h2></div>
               {#if boardTotal === 0}
-                <p class="none faint">진행 상태를 붙인 것이 없습니다. 세션을 펼쳐 날마다 상태를 고를 수 있습니다.</p>
+                <p class="none faint">{tr('진행 상태를 붙인 것이 없습니다. 세션을 펼쳐 날마다 상태를 고를 수 있습니다.')}</p>
               {:else}
-                <a class="bcounts" href={boardHref(name)} title="이 프로젝트의 보드 보기">
+                <a class="bcounts" href={boardHref(name)} title={tr('이 프로젝트의 보드 보기')}>
                   {#each WORK_STATES as st (st)}
                     <span class="bc" class:zero={p.work_states[st] === 0}>
                       <span class={`wstate s-${st}`}>{WORK_STATE_LABEL[st]}</span>
@@ -348,27 +355,27 @@
             </section>
 
             <section aria-labelledby="items-label">
-              <div class="sec-head"><h2 id="items-label">할 일 · 문서 <span class="faint">{others.length}</span></h2></div>
+              <div class="sec-head"><h2 id="items-label">{tr('할 일 · 문서')} <span class="faint">{others.length}</span></h2></div>
               {#if others.length === 0}
-                <p class="none faint">이 프로젝트로 묶인 할 일이나 문서가 없습니다.</p>
+                <p class="none faint">{tr('이 프로젝트로 묶인 할 일이나 문서가 없습니다.')}</p>
               {:else}
                 <ul class="items">
                   {#each others as it (it.id)}
                     <li>
                       <span class={`badge kind k-${it.kind}`}>{BOARD_KIND_LABEL[it.kind]}</span>
-                      <a href={itemHref(it)}>{it.title || `(제목 없는 ${KIND_LABEL[it.kind]})`}</a>
+                      <a href={itemHref(it)}>{it.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[it.kind].toLowerCase() })}</a>
                       <WorkStateControl value={it.work_state} allowNone={it.kind !== 'task'} onchange={(st) => setState(it, st)} />
                     </li>
                   {/each}
                 </ul>
               {/if}
               {#if handEntries.length > 0}
-                <h3 class="sub">직접 쓴 일지 <span class="faint">{handEntries.length}</span></h3>
+                <h3 class="sub">{tr('직접 쓴 일지')} <span class="faint">{handEntries.length}</span></h3>
                 <ul class="items">
                   {#each handEntries as it (it.id)}
                     <li>
                       <span class="badge kind k-entry">{BOARD_KIND_LABEL.entry}</span>
-                      <a href={itemHref(it)}>{it.title || '(제목 없음)'}</a>
+                      <a href={itemHref(it)}>{it.title || tr('(제목 없음)')}</a>
                       <WorkStateControl value={it.work_state} onchange={(st) => setState(it, st)} />
                     </li>
                   {/each}
@@ -377,22 +384,22 @@
             </section>
 
             <section aria-labelledby="files-label">
-              <div class="sec-head"><h2 id="files-label">자주 고친 파일</h2></div>
+              <div class="sec-head"><h2 id="files-label">{tr('자주 고친 파일')}</h2></div>
               {#if data.top_files.length === 0}
-                <p class="none faint">기록된 파일 수정이 없습니다.</p>
+                <p class="none faint">{tr('기록된 파일 수정이 없습니다.')}</p>
               {:else}
                 <ul class="files">
                   {#each files as f (f.path)}
-                    <li title={`${f.path} · 수정 ${f.edits}회 · 세션 ${f.sessions}개`}>
+                    <li title={tr('{path} · 수정 {edits}회 · 세션 {sessions}개', { path: f.path, edits: f.edits, sessions: f.sessions })}>
                       <span class="path mono"><bdi>{f.path}</bdi></span>
-                      <span class="edits">{f.edits}회{#if f.sessions > 1}<span class="faint">{' · '}세션 {f.sessions}</span>{/if}</span>
+                      <span class="edits">{tr('{n}회', { n: f.edits })}{#if f.sessions > 1}<span class="faint">{' · '}{tr('세션 {n}', { n: f.sessions })}</span>{/if}</span>
                       <span class="bar" style={`width:${Math.max(4, Math.round((f.edits / maxEdits) * 100))}%`}></span>
                     </li>
                   {/each}
                 </ul>
                 {#if data.top_files.length > FILES_SHOWN}
                   <button class="btn ghost small" onclick={() => (allFiles = !allFiles)}>
-                    {allFiles ? '접기' : `${data.top_files.length - FILES_SHOWN}개 더 보기`}
+                    {allFiles ? tr('접기') : tr('{n}개 더 보기', { n: data.top_files.length - FILES_SHOWN })}
                   </button>
                 {/if}
               {/if}
@@ -407,9 +414,9 @@
 {#if renaming}
   <dialog class="dialog rename" bind:this={renameDialog} onclose={() => (renaming = false)}>
     <div class="dialog-head">
-      <h2>프로젝트 이름 바꾸기</h2>
+      <h2>{tr('프로젝트 이름 바꾸기')}</h2>
       <span class="spacer"></span>
-      <button class="btn ghost icon" onclick={() => renameDialog?.close()} aria-label="닫기"><Icon name="close" /></button>
+      <button class="btn ghost icon" onclick={() => renameDialog?.close()} aria-label={tr('닫기')}><Icon name="close" /></button>
     </div>
     <form
       class="rename-form"
@@ -419,25 +426,25 @@
       }}
     >
       <label class="field">
-        <span class="label">새 이름</span>
+        <span class="label">{tr('새 이름')}</span>
         <input class="input" bind:value={renameTo} list="rename-projects" autocomplete="off" />
         <datalist id="rename-projects">
           {#each lookups.projects.filter((x) => x.name !== name) as x (x.name)}<option value={x.name}></option>{/each}
         </datalist>
       </label>
       <p class="hint">
-        이 프로젝트의 일지, 할 일, 문서가 모두 새 이름으로 옮겨집니다. 예전 폴더 이름으로 들어오는 다음 세션도 새 이름 아래에 기록됩니다.
+        {tr('이 프로젝트의 일지, 할 일, 문서가 모두 새 이름으로 옮겨집니다. 예전 폴더 이름으로 들어오는 다음 세션도 새 이름 아래에 기록됩니다.')}
       </p>
       {#if mergeInto}
         <p class="warn" role="alert">
-          ‘{target}’ 은 이미 있는 프로젝트입니다. 두 프로젝트가 하나로 합쳐지며, <strong>합친 뒤에는 되돌릴 수 없습니다.</strong>
+          {tr('‘{target}’ 은 이미 있는 프로젝트입니다. 두 프로젝트가 하나로 합쳐지며,', { target })} <strong>{tr('합친 뒤에는 되돌릴 수 없습니다.')}</strong>
         </p>
       {/if}
       <div class="row">
         <span class="spacer"></span>
-        <button type="button" class="btn" onclick={() => renameDialog?.close()}>취소</button>
+        <button type="button" class="btn" onclick={() => renameDialog?.close()}>{isKorean ? '취소' : 'Cancel'}</button>
         <button type="submit" class={`btn ${mergeInto ? 'danger' : 'primary'}`} disabled={!target || target === name || renameBusy}>
-          {mergeInto ? `‘${target}’ 에 합치기` : '이름 바꾸기'}
+          {mergeInto ? tr('‘{target}’ 에 합치기', { target }) : tr('이름 바꾸기')}
         </button>
       </div>
     </form>

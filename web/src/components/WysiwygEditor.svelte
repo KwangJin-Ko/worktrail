@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n';
   // 바로 보기: the Markdown body edited in its rendered form. This file is only reached through a
   // dynamic import, so Milkdown/ProseMirror stay out of the first-screen bundle.
   import { onMount, tick, untrack } from 'svelte';
@@ -16,13 +17,13 @@
 
   /** Store a dropped, pasted or chosen file; the editor writes the link when this resolves. */
   async function onUpload(file: File): Promise<{ url: string; name: string }> {
-    toast(`‘${file.name}’ 올리는 중… (${fmtBytes(file.size)})`, 'info', Math.max(4000, file.size / 200));
+    toast(tr('‘{name}’ 올리는 중… ({size})', { name: file.name, size: fmtBytes(file.size) }), 'info', Math.max(4000, file.size / 200));
     try {
       const stored = await uploadFile(file);
-      toast(`‘${stored.name}’ 을(를) 올렸습니다.`);
+      toast(tr('‘{name}’ 을(를) 올렸습니다.', { name: stored.name }));
       return stored;
     } catch (e) {
-      toastError(e, `‘${file.name}’ 을(를) 올리지 못했습니다.`);
+      toastError(e, tr('‘{name}’ 을(를) 올리지 못했습니다.', { name: file.name }));
       throw e;
     }
   }
@@ -43,15 +44,15 @@
       const file = await pickImage();
       if (!file) return null;
       const stem = file.name.replace(/\.[^.]+$/, '').replace(/[\s:\[\]()!\/\\]+/g, '-').slice(0, 24);
-      const name = window.prompt('아이콘 이름 (본문에서 :이름 으로 넣습니다. 빈칸 없이 24자까지)', stem)?.trim();
+      const name = window.prompt(tr('아이콘 이름 (본문에서 :이름 으로 넣습니다. 빈칸 없이 24자까지)'), stem)?.trim();
       if (!name) return null;
       try {
         const stored = await uploadFile(file);
         const icon = await api.putIcon(name, stored.id);
-        toast(`아이콘 ‘:${icon.name}’ 을(를) 등록했습니다.`);
+        toast(tr('아이콘 ‘:{name}’ 을(를) 등록했습니다.', { name: icon.name }));
         return icon;
       } catch (e) {
-        toastError(e, '아이콘을 등록하지 못했습니다.');
+        toastError(e, tr('아이콘을 등록하지 못했습니다.'));
         return null;
       }
     },
@@ -83,7 +84,7 @@
     oncancel,
     onfail,
     knownTitles = null,
-    ariaLabel = '본문',
+    ariaLabel = tr('본문'),
     foldKey = undefined,
   }: {
     value: string;
@@ -160,5 +161,5 @@
 </script>
 
 <div class="ws-wysiwyg" bind:this={host}>
-  {#if !handle}<div class="loading-line">편집기 불러오는 중…</div>{/if}
+  {#if !handle}<div class="loading-line">{tr('편집기 불러오는 중…')}</div>{/if}
 </div>

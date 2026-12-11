@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n';
   // The Markdown body editor used by 문서, journal entries and the day note. Three ways to edit the
   // same text, switched in the bar and remembered app-wide (lib/editor-mode.svelte.ts):
   //   바로 보기   WYSIWYG (Milkdown, loaded on demand) - formatting is applied while typing
@@ -28,7 +29,7 @@
   let {
     value,
     onchange,
-    placeholder = '내용을 쓰세요',
+    placeholder = tr('내용을 쓰세요'),
     autofocus = false,
     onsave,
     oncancel,
@@ -36,7 +37,7 @@
     knownTitles = null,
     foldKey = undefined,
     storageKey = 'worktrail.editor',
-    ariaLabel = '본문',
+    ariaLabel = tr('본문'),
     bare = false,
     actions,
   }: {
@@ -160,10 +161,10 @@
   {#if !bare && (shown !== 'wysiwyg' || wysiwygFailed || actions)}
     <div class="bar">
       {#if shown !== 'wysiwyg'}
-        <button type="button" class="btn ghost small" aria-pressed={preview} onclick={togglePreview} title="원문 옆에 결과를 함께 봅니다">미리보기</button>
+        <button type="button" class="btn ghost small" aria-pressed={preview} onclick={togglePreview} title={tr('원문 옆에 결과를 함께 봅니다')}>{tr('미리보기')}</button>
       {/if}
-      {#if wysiwygFailed}<span class="badge warn">바로 보기 편집기를 불러오지 못해 원문으로 엽니다</span>{/if}
-      {#if cmFailed}<span class="badge warn">원문 편집기를 불러오지 못해 기본 입력창을 씁니다</span>{/if}
+      {#if wysiwygFailed}<span class="badge warn">{tr('바로 보기 편집기를 불러오지 못해 원문으로 엽니다')}</span>{/if}
+      {#if cmFailed}<span class="badge warn">{tr('원문 편집기를 불러오지 못해 기본 입력창을 씁니다')}</span>{/if}
       <span class="spacer"></span>
       {@render actions?.()}
     </div>
@@ -187,13 +188,13 @@
             onfail={() => (wysiwygFailed = true)}
           />
         {:else}
-          <div class="loading-line">편집기 불러오는 중…</div>
+          <div class="loading-line">{tr('편집기 불러오는 중…')}</div>
         {/if}
       {:else if shown === 'source'}
         {#if CodeEditor}
           <CodeEditor {value} {onchange} {placeholder} autofocus={!!autofocus} {onsave} {oncancel} />
         {:else}
-          <div class="loading-line">편집기 불러오는 중…</div>
+          <div class="loading-line">{tr('편집기 불러오는 중…')}</div>
         {/if}
       {:else}
         <textarea
@@ -205,16 +206,16 @@
           use:focusOnMount
           use:autosize
           spellcheck="false"
-          aria-label={`${ariaLabel} (마크다운 원문)`}
+          aria-label={tr('{label} (마크다운 원문)', { label: ariaLabel })}
         ></textarea>
       {/if}
     </div>
     {#if !bare && preview && shown !== 'wysiwyg'}
-      <div class="preview" aria-label="미리보기">
+      <div class="preview" aria-label={tr('미리보기')}>
         {#if previewSource.trim()}
           <MarkdownView source={previewSource} {knownTitles} />
         {:else}
-          <p class="faint">미리볼 내용이 없습니다.</p>
+          <p class="faint">{tr('미리볼 내용이 없습니다.')}</p>
         {/if}
       </div>
     {/if}

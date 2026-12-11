@@ -2,6 +2,8 @@
 // and an outside address by its service and the name of the thing instead of the whole URL.
 // Pure functions; the read-only renderer and the editor both use them.
 
+import { isKorean, tr } from './i18n';
+
 export type FileKind = 'image' | 'video' | 'audio' | 'pdf' | 'text' | 'office' | 'other';
 export interface FileInfo {
   id: string;
@@ -12,11 +14,16 @@ export interface FileInfo {
   badge: string;
 }
 
+const IMAGE = tr('이미지');
+const VIDEO = tr('영상');
+const AUDIO = tr('소리');
+// One document, as opposed to the "문서" section ("Documents").
+const ONE_DOC = isKorean ? '문서' : 'Document';
 const KIND_BY_EXT: Record<string, [FileKind, string]> = {
-  png: ['image', '이미지'], jpg: ['image', '이미지'], jpeg: ['image', '이미지'], gif: ['image', '이미지'], webp: ['image', '이미지'],
-  avif: ['image', '이미지'], bmp: ['image', '이미지'],
-  mp4: ['video', '영상'], m4v: ['video', '영상'], webm: ['video', '영상'], mov: ['video', '영상'], mkv: ['video', '영상'],
-  mp3: ['audio', '소리'], m4a: ['audio', '소리'], wav: ['audio', '소리'], ogg: ['audio', '소리'],
+  png: ['image', IMAGE], jpg: ['image', IMAGE], jpeg: ['image', IMAGE], gif: ['image', IMAGE], webp: ['image', IMAGE],
+  avif: ['image', IMAGE], bmp: ['image', IMAGE],
+  mp4: ['video', VIDEO], m4v: ['video', VIDEO], webm: ['video', VIDEO], mov: ['video', VIDEO], mkv: ['video', VIDEO],
+  mp3: ['audio', AUDIO], m4a: ['audio', AUDIO], wav: ['audio', AUDIO], ogg: ['audio', AUDIO],
   pdf: ['pdf', 'PDF'],
   txt: ['text', 'TXT'], md: ['text', 'MD'], log: ['text', 'LOG'], csv: ['text', 'CSV'], json: ['text', 'JSON'], yaml: ['text', 'YAML'],
   yml: ['text', 'YAML'], toml: ['text', 'TOML'], ini: ['text', 'INI'], conf: ['text', 'CONF'],
@@ -33,7 +40,7 @@ export function extOf(name: string): string {
 export function kindOfName(name: string): { kind: FileKind; badge: string } {
   const ext = extOf(name);
   const hit = KIND_BY_EXT[ext];
-  return hit ? { kind: hit[0], badge: hit[1] } : { kind: 'other', badge: ext ? ext.toUpperCase().slice(0, 5) : '파일' };
+  return hit ? { kind: hit[0], badge: hit[1] } : { kind: 'other', badge: ext ? ext.toUpperCase().slice(0, 5) : tr('파일') };
 }
 
 function decode(s: string): string {
@@ -76,15 +83,15 @@ export function shortLink(href: string): ShortLink | null {
   const last = parts[parts.length - 1] ?? '';
 
   if (host === 'drive.google.com') {
-    if (parts[0] === 'drive' && parts.includes('folders')) return { service: 'Drive', label: '폴더' };
-    if (parts[0] === 'file') return { service: 'Drive', label: '파일' };
-    return { service: 'Drive', label: parts[0] === 'drive' ? '내 드라이브' : '파일' };
+    if (parts[0] === 'drive' && parts.includes('folders')) return { service: 'Drive', label: tr('폴더') };
+    if (parts[0] === 'file') return { service: 'Drive', label: tr('파일') };
+    return { service: 'Drive', label: parts[0] === 'drive' ? tr('내 드라이브') : tr('파일') };
   }
   if (host === 'docs.google.com') {
-    const kind: Record<string, string> = { document: '문서', spreadsheets: '시트', presentation: '슬라이드', forms: '설문' };
-    return { service: 'Google', label: kind[parts[0]] ?? '문서' };
+    const kind: Record<string, string> = { document: ONE_DOC, spreadsheets: tr('시트'), presentation: tr('슬라이드'), forms: tr('설문') };
+    return { service: 'Google', label: kind[parts[0]] ?? ONE_DOC };
   }
-  if (host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') return { service: 'YouTube', label: '영상' };
+  if (host === 'youtube.com' || host === 'youtu.be' || host === 'm.youtube.com') return { service: 'YouTube', label: VIDEO };
   if (host === 'github.com') {
     if (parts.length >= 4 && (parts[2] === 'issues' || parts[2] === 'pull')) return { service: 'GitHub', label: `${parts[0]}/${parts[1]} #${parts[3]}` };
     if (parts.length >= 5 && (parts[2] === 'blob' || parts[2] === 'tree')) return { service: 'GitHub', label: clip(`${parts[1]} / ${parts.slice(4).join('/')}`) };
@@ -94,12 +101,12 @@ export function shortLink(href: string): ShortLink | null {
   if (host.endsWith('notion.so') || host.endsWith('notion.site')) {
     // "제목-32자리id" → the title words.
     const title = last.replace(/-?[0-9a-f]{32}$/i, '').replace(/-/g, ' ').trim();
-    return { service: 'Notion', label: clip(title || '페이지') };
+    return { service: 'Notion', label: clip(title || tr('페이지')) };
   }
-  if (host === 'figma.com') return { service: 'Figma', label: clip((parts[2] ?? '파일').replace(/-/g, ' ')) };
-  if (host.endsWith('slack.com')) return { service: 'Slack', label: '메시지' };
-  if (host.endsWith('sharepoint.com') || host === 'onedrive.live.com' || host === '1drv.ms') return { service: 'OneDrive', label: clip(last || '파일') };
-  if (host === 'dropbox.com') return { service: 'Dropbox', label: clip(last || '파일') };
+  if (host === 'figma.com') return { service: 'Figma', label: clip((parts[2] ?? tr('파일')).replace(/-/g, ' ')) };
+  if (host.endsWith('slack.com')) return { service: 'Slack', label: tr('메시지') };
+  if (host.endsWith('sharepoint.com') || host === 'onedrive.live.com' || host === '1drv.ms') return { service: 'OneDrive', label: clip(last || tr('파일')) };
+  if (host === 'dropbox.com') return { service: 'Dropbox', label: clip(last || tr('파일')) };
   // Anything else: the host, and the last readable part of the path (a file or page name).
   const readable = [...parts].reverse().find((p) => /[\p{L}]/u.test(p) && p.length <= 80) ?? '';
   return { service: host, label: clip(readable) };

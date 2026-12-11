@@ -3,6 +3,7 @@ import type {
   ApiErrorBody, BoardData, GanttData, Item, ItemDetail, ItemInput, ItemLite, JournalDay, JournalDaySummary, Kind, Link, Me,
   Project, ProjectDetail, Revision, SearchParams, SearchResponse, Tag, TimelineEvent, WorkState,
 } from './types';
+import { tr } from './i18n';
 
 const BASE = '/api/v1';
 
@@ -24,15 +25,15 @@ export class ApiError extends Error {
 export function errorText(e: unknown): string {
   if (e instanceof ApiError) {
     switch (e.code) {
-      case 'network': return '서버에 연결할 수 없습니다.';
-      case 'unauthorized': return '로그인이 필요합니다.';
-      case 'invalid_credentials': return '아이디 또는 비밀번호가 맞지 않습니다.';
-      case 'bad_origin': return '요청 출처가 서버 주소와 달라 거부되었습니다.';
-      case 'not_found': return '항목을 찾을 수 없습니다.';
-      case 'conflict': return '다른 곳에서 먼저 수정되었습니다.';
-      case 'cycle': return '순환 의존이 생겨 연결할 수 없습니다.';
-      case 'validation': return e.message ? `입력값이 올바르지 않습니다: ${e.message}` : '입력값이 올바르지 않습니다.';
-      default: return e.message || `서버 오류 (${e.status})`;
+      case 'network': return tr('서버에 연결할 수 없습니다.');
+      case 'unauthorized': return tr('로그인이 필요합니다.');
+      case 'invalid_credentials': return tr('아이디 또는 비밀번호가 맞지 않습니다.');
+      case 'bad_origin': return tr('요청 출처가 서버 주소와 달라 거부되었습니다.');
+      case 'not_found': return tr('항목을 찾을 수 없습니다.');
+      case 'conflict': return tr('다른 곳에서 먼저 수정되었습니다.');
+      case 'cycle': return tr('순환 의존이 생겨 연결할 수 없습니다.');
+      case 'validation': return e.message ? tr('입력값이 올바르지 않습니다: {message}', { message: e.message }) : tr('입력값이 올바르지 않습니다.');
+      default: return e.message || tr('서버 오류 ({status})', { status: e.status });
     }
   }
   return e instanceof Error ? e.message : String(e);
@@ -86,7 +87,7 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
     });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiError(0, 'network', '서버에 연결할 수 없습니다.');
+    throw new ApiError(0, 'network', tr('서버에 연결할 수 없습니다.'));
   }
 
   if (res.status === 204) return undefined as T;
@@ -151,7 +152,7 @@ export function uploadFile(file: File, onProgress?: (fraction: number) => void):
     xhr.withCredentials = true;
     xhr.responseType = 'json';
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
-    xhr.onerror = () => reject(new ApiError(0, 'network', '서버에 연결할 수 없습니다.'));
+    xhr.onerror = () => reject(new ApiError(0, 'network', tr('서버에 연결할 수 없습니다.')));
     xhr.onload = () => {
       const data = xhr.response as (StoredFile & Partial<ApiErrorBody>) | null;
       if (xhr.status >= 200 && xhr.status < 300 && data?.url) resolve(data);

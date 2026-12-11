@@ -4,6 +4,7 @@
   import { cleanSnippet, snippetToHtml } from '../lib/snippet';
   import { fmtTimeRange } from '../lib/time';
   import { tz } from '../lib/stores.svelte';
+  import { tr } from '../lib/i18n';
   import ProjectChip from './ProjectChip.svelte';
 
   let { result, active = false, compact = false }: { result: SearchResult; active?: boolean; compact?: boolean } = $props();
@@ -17,14 +18,14 @@
 <a class="row-link" class:active class:compact href={itemHref(item)} aria-current={active ? 'true' : undefined}>
   <span class={`badge kind k-${item.kind}`}>{KIND_LABEL[item.kind]}</span>
   <span class="main">
-    <span class="title">{#if codeOf(item)}<span class="code">{codeOf(item)}</span> {/if}{item.title || `(제목 없는 ${KIND_LABEL[item.kind]})`}</span>
+    <span class="title">{#if codeOf(item)}<span class="code">{codeOf(item)}</span> {/if}{item.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[item.kind].toLowerCase() })}</span>
     {#if html}
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <span class="snippet">{@html html}</span>
     {/if}
   </span>
   <span class="side">
-    {#if item.work_state}<span class={`wstate s-${item.work_state}`} title="진행 상태 (보드)">{WORK_STATE_LABEL[item.work_state]}</span>{/if}
+    {#if item.work_state}<span class={`wstate s-${item.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[item.work_state]}</span>{/if}
     {#if item.start_at}<span class="mono faint">{fmtTimeRange(item.start_at, item.end_at, tz())}</span>{/if}
     {#if item.project}<ProjectChip name={item.project} nested />{/if}
     {#if !compact}

@@ -7,6 +7,7 @@
   import Icon from './Icon.svelte';
   import MarkdownView from './MarkdownView.svelte';
   import StateBox from './StateBox.svelte';
+  import { tr } from '../lib/i18n';
 
   let {
     itemId,
@@ -25,7 +26,7 @@
   let restoring = $state(false);
   let showSource = $state(false);
 
-  const ACTOR = { user: '직접 수정', hook: '자동 기록', mcp: 'Claude 채팅' } as const;
+  const ACTOR = { user: tr('직접 수정'), hook: tr('자동 기록'), mcp: tr('Claude 채팅') } as const;
 
   async function load(): Promise<void> {
     error = null;
@@ -55,7 +56,7 @@
       onrestored(item);
       onclose();
     } catch (e) {
-      toastError(e, '복원하지 못했습니다.');
+      toastError(e, tr('복원하지 못했습니다.'));
     } finally {
       restoring = false;
     }
@@ -64,17 +65,17 @@
 
 <dialog class="dialog" bind:this={dialog} onclose={onclose} aria-labelledby="rev-title">
   <div class="dialog-head">
-    <h2 id="rev-title">수정 이력</h2>
+    <h2 id="rev-title">{tr('수정 이력')}</h2>
     <span class="spacer"></span>
-    <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label="닫기"><Icon name="close" /></button>
+    <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label={tr('닫기')}><Icon name="close" /></button>
   </div>
   {#if error}
     <StateBox kind="error" {error} onretry={load} />
   {:else if revisions === null}
     <StateBox kind="loading" />
   {:else if revisions.length === 0}
-    <StateBox kind="empty" title="아직 이력이 없습니다">
-      <span>항목을 고치면 고치기 전 상태가 여기에 남습니다.</span>
+    <StateBox kind="empty" title={tr('아직 이력이 없습니다')}>
+      <span>{tr('항목을 고치면 고치기 전 상태가 여기에 남습니다.')}</span>
     </StateBox>
   {:else}
     <div class="body">
@@ -91,11 +92,11 @@
       <div class="detail">
         {#if selected}
           <div class="row wrap top">
-            <strong class="title">{selected.snapshot.title || '(제목 없음)'}</strong>
+            <strong class="title">{selected.snapshot.title || tr('(제목 없음)')}</strong>
             <span class="spacer"></span>
-            <button class="btn small" aria-pressed={showSource} onclick={() => (showSource = !showSource)}>원문</button>
+            <button class="btn small" aria-pressed={showSource} onclick={() => (showSource = !showSource)}>{tr('원문')}</button>
             <button class="btn small primary" onclick={restore} disabled={restoring}>
-              <Icon name="history" size={12} />이 상태로 복원
+              <Icon name="history" size={12} />{tr('이 상태로 복원')}
             </button>
           </div>
           <div class="row wrap chips">
@@ -108,10 +109,10 @@
             {:else if selected.snapshot.body_md.trim()}
               <MarkdownView source={selected.snapshot.body_md} />
             {:else}
-              <p class="faint">본문이 비어 있던 상태입니다.</p>
+              <p class="faint">{tr('본문이 비어 있던 상태입니다.')}</p>
             {/if}
           </div>
-          <p class="note faint">복원하면 지금 상태도 이력에 남으므로 다시 되돌릴 수 있습니다.</p>
+          <p class="note faint">{tr('복원하면 지금 상태도 이력에 남으므로 다시 되돌릴 수 있습니다.')}</p>
         {/if}
       </div>
     </div>

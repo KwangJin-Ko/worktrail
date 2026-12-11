@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n';
   // The preview of a file stored on this server: opens when a file chip (or, outside the editor, an
   // image) is clicked anywhere in the app. Images, videos, sound, PDFs and text are shown as they
   // are; an office document is shown as the PDF the server makes of it (when it can).
@@ -32,20 +33,20 @@
       loading = true;
       fetch(f.url, { credentials: 'include', signal: ctl.signal })
         .then((r) => (r.ok ? r.text() : Promise.reject(new Error(String(r.status)))))
-        .then((t) => (text = t.length > 400_000 ? `${t.slice(0, 400_000)}\n… (뒤는 생략했습니다. 내려받아 보세요.)` : t))
-        .catch(() => !ctl.signal.aborted && (note = '내용을 불러오지 못했습니다.'))
+        .then((t) => (text = t.length > 400_000 ? `${t.slice(0, 400_000)}\n${tr('… (뒤는 생략했습니다. 내려받아 보세요.)')}` : t))
+        .catch(() => !ctl.signal.aborted && (note = tr('내용을 불러오지 못했습니다.')))
         .finally(() => (loading = false));
     } else if (f.kind === 'office') {
       loading = true;
       fetch(`/files/${f.id}/preview`, { credentials: 'include', signal: ctl.signal })
         .then(async (r) => {
           if (r.ok) docUrl = URL.createObjectURL(await r.blob());
-          else note = ((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? '미리보기를 만들지 못했습니다.';
+          else note = ((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? tr('미리보기를 만들지 못했습니다.');
         })
-        .catch(() => !ctl.signal.aborted && (note = '미리보기를 불러오지 못했습니다.'))
+        .catch(() => !ctl.signal.aborted && (note = tr('미리보기를 불러오지 못했습니다.')))
         .finally(() => (loading = false));
     } else if (f.kind === 'other') {
-      note = '이 형식은 미리보기가 없습니다. 내려받아 여세요.';
+      note = tr('이 형식은 미리보기가 없습니다. 내려받아 여세요.');
     }
     return () => ctl.abort();
   });
@@ -72,9 +73,9 @@
       <span class="badge">{file.badge}</span>
       <h2 title={file.name}>{file.name}</h2>
       <span class="spacer"></span>
-      <a class="btn small" href={`${file.url}?download=1`} download={file.name}><Icon name="down" size={12} />내려받기</a>
-      <a class="btn ghost small" href={file.url} target="_blank" rel="noopener">새 탭</a>
-      <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label="닫기"><Icon name="close" /></button>
+      <a class="btn small" href={`${file.url}?download=1`} download={file.name}><Icon name="down" size={12} />{tr('내려받기')}</a>
+      <a class="btn ghost small" href={file.url} target="_blank" rel="noopener">{tr('새 탭')}</a>
+      <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label={tr('닫기')}><Icon name="close" /></button>
     </div>
     <div class="body" class:fill={file.kind === 'pdf' || (file.kind === 'office' && docUrl)}>
       {#if file.kind === 'image'}
@@ -91,7 +92,7 @@
       {:else if file.kind === 'text' && text !== null}
         <pre>{text}</pre>
       {:else if loading}
-        <p class="note">{file.kind === 'office' ? '문서를 미리보기로 바꾸는 중… (처음 한 번은 시간이 걸립니다)' : '불러오는 중…'}</p>
+        <p class="note">{file.kind === 'office' ? tr('문서를 미리보기로 바꾸는 중… (처음 한 번은 시간이 걸립니다)') : tr('불러오는 중…')}</p>
       {:else}
         <p class="note">{note}</p>
       {/if}

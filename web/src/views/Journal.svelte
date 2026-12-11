@@ -6,6 +6,7 @@
   import {
     addDays, fmtDateLong, fmtMinutes, fromWall, isDateStr, journalDateOf, monthRange, parseDateStr, toIsoUtc,
   } from '../lib/time';
+  import { isKorean, tr } from '../lib/i18n';
   import { navigate, router } from '../lib/router.svelte';
   import { dayBoundaryHour, toast, toastError, tz } from '../lib/stores.svelte';
   import EditorPane from '../components/EditorPane.svelte';
@@ -42,7 +43,10 @@
   let noteDraft = $state('');
   /** The day note is plain rendered text until it is clicked (a point: caret goes there) or focused. */
   let noteEditing = $state<boolean | { x: number; y: number }>(false);
-  const NOTE_PLACEHOLDER = '오늘의 계획이나 한 줄 메모 (선택)';
+  // The same Korean words name an entry's source elsewhere ('Written by hand'), so the button's
+  // English is set here instead of in the dictionary.
+  const WRITE_LABEL = isKorean ? '직접 작성' : 'New entry';
+  const NOTE_PLACEHOLDER = tr('오늘의 계획이나 한 줄 메모 (선택)');
   function preloadNoteEditor(): void {
     if (editorPrefs.mode === 'wysiwyg') void import('../components/WysiwygEditor.svelte');
   }
@@ -117,7 +121,7 @@
   });
 
   $effect(() => {
-    document.title = `${fmtDateLong(date)} · 일지 · ${APP_NAME}`;
+    document.title = `${fmtDateLong(date)} · ${tr('일지')} · ${APP_NAME}`;
   });
 
   const entries = $derived(data?.date === date ? data.entries : []);
@@ -212,8 +216,8 @@
       if (e instanceof ApiError && e.code === 'conflict' && e.current) {
         // Changed elsewhere meanwhile: keep what was typed here, and save over the newer version on the next blur.
         data.day = e.current;
-        toast('하루 메모가 다른 곳에서 먼저 바뀌었습니다. 입력한 내용은 그대로 두었으니 확인 후 다시 저장하세요.', 'error');
-      } else toastError(e, '하루 메모를 저장하지 못했습니다.');
+        toast(tr('하루 메모가 다른 곳에서 먼저 바뀌었습니다. 입력한 내용은 그대로 두었으니 확인 후 다시 저장하세요.'), 'error');
+      } else toastError(e, tr('하루 메모를 저장하지 못했습니다.'));
     } finally {
       noteSaving = false;
     }
@@ -253,28 +257,28 @@
 
 <div class="view">
   <div class="view-head">
-    <button class="btn icon" onclick={() => go(data?.prev_date ?? null)} disabled={!data?.prev_date} aria-label="기록이 있는 이전 날" title="기록이 있는 이전 날 (←)">
+    <button class="btn icon" onclick={() => go(data?.prev_date ?? null)} disabled={!data?.prev_date} aria-label={tr('기록이 있는 이전 날')} title={tr('기록이 있는 이전 날 (←)')}>
       <Icon name="left" />
     </button>
     <h1 class="view-title date">{fmtDateLong(date)}</h1>
-    <button class="btn icon" onclick={() => go(data?.next_date ?? null)} disabled={!data?.next_date} aria-label="기록이 있는 다음 날" title="기록이 있는 다음 날 (→)">
+    <button class="btn icon" onclick={() => go(data?.next_date ?? null)} disabled={!data?.next_date} aria-label={tr('기록이 있는 다음 날')} title={tr('기록이 있는 다음 날 (→)')}>
       <Icon name="right" />
     </button>
-    <button class="btn" onclick={() => go(today)} disabled={date === today} title="오늘 (T)">오늘</button>
+    <button class="btn" onclick={() => go(today)} disabled={date === today} title={tr('오늘 (T)')}>{tr('오늘')}</button>
     <input
       class="input datepick"
       type="date"
       value={date}
-      aria-label="날짜 고르기"
+      aria-label={tr('날짜 고르기')}
       onchange={(e) => {
         if (isDateStr(e.currentTarget.value)) go(e.currentTarget.value);
       }}
     />
-    <button class="btn ghost small" onclick={() => go(addDays(date, -1))} title="하루 전">−1일</button>
-    <button class="btn ghost small" onclick={() => go(addDays(date, 1))} title="하루 뒤">+1일</button>
+    <button class="btn ghost small" onclick={() => go(addDays(date, -1))} title={tr('하루 전')}>{tr('−1일')}</button>
+    <button class="btn ghost small" onclick={() => go(addDays(date, 1))} title={tr('하루 뒤')}>{tr('+1일')}</button>
     <span class="spacer"></span>
-    <button class="btn primary" onclick={createEntry} disabled={newEntry !== null || !data} title="직접 쓰는 칸 추가 (N). 저장할 때 만들어집니다.">
-      <Icon name="plus" size={14} />직접 작성
+    <button class="btn primary" onclick={createEntry} disabled={newEntry !== null || !data} title={tr('직접 쓰는 칸 추가 (N). 저장할 때 만들어집니다.')}>
+      <Icon name="plus" size={14} />{WRITE_LABEL}
     </button>
   </div>
 
@@ -283,38 +287,43 @@
   <div class="view-body">
     <div class="column">
       {#if badParam}
-        <p class="notice">‘{param}’ 은 날짜가 아니어서 오늘 일지를 보여줍니다.</p>
+        <p class="notice">{tr('‘{param}’ 은 날짜가 아니어서 오늘 일지를 보여줍니다.', { param: param ?? '' })}</p>
       {/if}
 
       {#if error}
-        <StateBox kind="error" title="일지를 불러오지 못했습니다" {error} onretry={() => (reloadTick += 1)} />
+        <StateBox kind="error" title={tr('일지를 불러오지 못했습니다')} {error} onretry={() => (reloadTick += 1)} />
       {:else if loading && data?.date !== date}
-        <StateBox kind="loading" title="일지 불러오는 중…" />
+        <StateBox kind="loading" title={tr('일지 불러오는 중…')} />
       {:else if data}
         <div class="summary">
           {#if summary.count > 0}
-            <span><strong>{summary.count}</strong>칸</span>
-            <span>활동 <strong>{fmtMinutes(summary.minutes)}</strong></span>
+            <!-- A number in bold inside the phrase: written out per language instead of going through tr(). -->
+            {#if isKorean}
+              <span><strong>{summary.count}</strong>칸</span>
+            {:else}
+              <span><strong>{summary.count}</strong> {summary.count === 1 ? 'entry' : 'entries'}</span>
+            {/if}
+            <span>{tr('활동')} <strong>{fmtMinutes(summary.minutes)}</strong></span>
             {#each summary.projects as p (p)}<ProjectChip name={p} />{/each}
           {:else}
-            <span class="muted">기록 없음</span>
+            <span class="muted">{tr('기록 없음')}</span>
           {/if}
-          {#if date === today}<span class="badge">오늘</span>{/if}
+          {#if date === today}<span class="badge">{tr('오늘')}</span>{/if}
           <span class="spacer"></span>
           {#if visible.length > 0}
             <button
               class="btn ghost small expand-all"
               aria-pressed={expandAll}
               onclick={() => setExpandAll(!expandAll)}
-              title="이 선택은 다음에 열 때도 유지됩니다"
+              title={tr('이 선택은 다음에 열 때도 유지됩니다')}
             >
-              <Icon name={expandAll ? 'down' : 'right'} size={11} />{expandAll ? '모두 접기' : '모두 펼치기'}
+              <Icon name={expandAll ? 'down' : 'right'} size={11} />{expandAll ? tr('모두 접기') : tr('모두 펼치기')}
             </button>
           {/if}
         </div>
 
         <div class="daynote">
-          <span class="label" id="daynote-label">하루 메모 {noteSaving ? '· 저장 중…' : ''}</span>
+          <span class="label" id="daynote-label">{tr('하루 메모')} {noteSaving ? tr('· 저장 중…') : ''}</span>
           <div class="daynote-box" role="group" aria-labelledby="daynote-label">
             {#if noteEditing}
               {#key data.date}
@@ -325,7 +334,7 @@
                   onchange={(v) => (noteDraft = v)}
                   onblur={saveNote}
                   onsave={saveNote}
-                  ariaLabel="하루 메모"
+                  ariaLabel={tr('하루 메모')}
                   placeholder={NOTE_PLACEHOLDER}
                 />
               {/key}
@@ -374,11 +383,11 @@
 
         {#if entries.length === 0}
           {#if !newEntry}
-            <StateBox kind="empty" title="이 날의 일지가 비어 있습니다">
+            <StateBox kind="empty" title={tr('이 날의 일지가 비어 있습니다')}>
               <span>
-                Claude 앱에 기록 플러그인(worktrail-journal)을 추가해 두면, 세션에서 작업한 내용이 여기에 칸으로 자동으로 쌓입니다.
+                {tr('Claude 앱에 기록 플러그인(worktrail-journal)을 추가해 두면, 세션에서 작업한 내용이 여기에 칸으로 자동으로 쌓입니다.')}
               </span>
-              <button class="btn" onclick={createEntry}><Icon name="plus" size={14} />직접 작성</button>
+              <button class="btn" onclick={createEntry}><Icon name="plus" size={14} />{WRITE_LABEL}</button>
             </StateBox>
           {/if}
         {:else}
@@ -396,11 +405,11 @@
             {/each}
           </div>
           {#if visible.length === 0}
-            <p class="muted pad">사소한 세션만 있는 날입니다.</p>
+            <p class="muted pad">{tr('사소한 세션만 있는 날입니다.')}</p>
           {/if}
           {#if trivial.length > 0}
             <button class="btn ghost trivial-toggle" aria-expanded={showTrivial} onclick={() => (showTrivial = !showTrivial)}>
-              {showTrivial ? `사소한 세션 ${trivial.length}개 숨기기` : `사소한 세션 ${trivial.length}개 보기`}
+              {showTrivial ? tr('사소한 세션 {n}개 숨기기', { n: trivial.length }) : tr('사소한 세션 {n}개 보기', { n: trivial.length })}
             </button>
           {/if}
         {/if}

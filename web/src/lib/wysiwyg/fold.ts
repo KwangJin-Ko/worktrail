@@ -1,9 +1,14 @@
 // Folding in the editor: a heading hides everything below it up to the next heading of its level
 // (or a higher one), a code block shrinks to its first lines. Only how the document is shown:
 // the stored Markdown never changes. What is folded is remembered per document (localStorage).
+import { isKorean, tr } from '../i18n';
 import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state';
 import { Decoration, DecorationSet } from '@milkdown/kit/prose/view';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
+
+// The editor's own words (the shared "접기"/"펼치기" keys read "Collapse"/"Expand", which is for panels).
+const FOLD = isKorean ? '접기' : 'Fold';
+const UNFOLD = isKorean ? '펼치기' : 'Unfold';
 
 export const foldKey = new PluginKey<number[]>('ws-fold');
 
@@ -106,7 +111,7 @@ export function foldPlugin(storageKey?: string): Plugin<number[]> {
     b.type = 'button';
     b.className = 'ws-fold-end';
     b.tabIndex = -1;
-    b.textContent = folded ? `펼치기 · 전체 ${lines}줄` : '접기';
+    b.textContent = folded ? tr('펼치기 · 전체 {n}줄', { n: lines }) : FOLD;
     b.setAttribute('aria-expanded', String(!folded));
     b.dataset.foldPos = String(pos);
     wrap.append(b);
@@ -118,7 +123,7 @@ export function foldPlugin(storageKey?: string): Plugin<number[]> {
     b.className = `ws-fold ws-fold-${kind}${folded ? ' on' : ''}`;
     b.contentEditable = 'false';
     b.tabIndex = -1;
-    b.title = folded ? '펼치기' : '접기';
+    b.title = folded ? UNFOLD : FOLD;
     b.setAttribute('aria-label', b.title);
     b.setAttribute('aria-expanded', String(!folded));
     b.dataset.foldPos = String(pos);
@@ -129,20 +134,20 @@ export function foldPlugin(storageKey?: string): Plugin<number[]> {
     key: foldKey,
     state: {
       init: (_config, state) => positionsOf(state.doc, load(storageKey)),
-      apply(tr, value, _old, state) {
+      apply(tx, value, _old, state) {
         let folded = value;
-        if (tr.docChanged) folded = folded.map((p) => tr.mapping.map(p, 1)).filter((p) => foldable(tr.doc, p));
-        const toggle = tr.getMeta(foldKey) as number | undefined;
-        if (typeof toggle === 'number' && foldable(tr.doc, toggle)) {
+        if (tx.docChanged) folded = folded.map((p) => tx.mapping.map(p, 1)).filter((p) => foldable(tx.doc, p));
+        const toggle = tx.getMeta(foldKey) as number | undefined;
+        if (typeof toggle === 'number' && foldable(tx.doc, toggle)) {
           folded = folded.includes(toggle) ? folded.filter((p) => p !== toggle) : [...folded, toggle];
         }
         // Typing must never go on out of sight: a fold opens when the caret ends up inside it.
-        if ((tr.docChanged || tr.selectionSet) && folded.length > 0) {
+        if ((tx.docChanged || tx.selectionSet) && folded.length > 0) {
           const at = state.selection.from;
-          const hiding = sections(tr.doc).filter((s) => folded.includes(s.pos) && s.hidden.some(([a, b]) => at > a && at < b));
+          const hiding = sections(tx.doc).filter((s) => folded.includes(s.pos) && s.hidden.some(([a, b]) => at > a && at < b));
           if (hiding.length > 0) folded = folded.filter((p) => !hiding.some((s) => s.pos === p));
         }
-        if (folded !== value) save(storageKey, namesOf(tr.doc, folded));
+        if (folded !== value) save(storageKey, namesOf(tx.doc, folded));
         return folded;
       },
     },

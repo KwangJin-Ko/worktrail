@@ -14,7 +14,7 @@ server, a VPS) and use it from a browser. Work done with Claude Code is added to
 
 There is one account. The data is one SQLite file plus a folder of attachments. Nothing depends on an outside service.
 
-> The interface is in Korean.
+> The interface comes in Korean and English (switch at the bottom of the side bar). Text the server writes into the journal, the command-line messages and the plugin's skills are in Korean.
 
 ![Gantt](docs/screenshots/sample-gantt-aligned.png)
 

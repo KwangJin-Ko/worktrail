@@ -3,6 +3,7 @@
   // `select` is the compact form for card and document headers, `seg` the one for the properties panel.
   import type { WorkState } from '../lib/types';
   import { WORK_STATES, WORK_STATE_LABEL, isWorkState } from '../lib/labels';
+  import { tr } from '../lib/i18n';
 
   let {
     value,
@@ -10,7 +11,7 @@
     variant = 'select',
     allowNone = true,
     disabled = false,
-    label = '진행 상태',
+    label = tr('진행 상태'),
   }: {
     value: WorkState | null;
     onchange: (state: WorkState | null) => void;
@@ -35,13 +36,13 @@
       </button>
     {/each}
     {#if allowNone}
-      <button type="button" aria-pressed={value === null} {disabled} onclick={() => pick('')} title="보드에 올리지 않음">없음</button>
+      <button type="button" aria-pressed={value === null} {disabled} onclick={() => pick('')} title={tr('보드에 올리지 않음')}>{tr('없음')}</button>
     {/if}
   </div>
 {:else}
   <span class={`ws-select wstate s-${value ?? 'none'}`}>
     <select aria-label={label} title={label} value={value ?? ''} {disabled} onchange={(e) => pick(e.currentTarget.value)}>
-      {#if allowNone}<option value="">상태 없음</option>{/if}
+      {#if allowNone}<option value="">{tr('상태 없음')}</option>{/if}
       {#each WORK_STATES as st (st)}<option value={st}>{WORK_STATE_LABEL[st]}</option>{/each}
     </select>
   </span>

@@ -4,6 +4,7 @@
   // so it takes the click itself.
   import { projectHref, projectLabel } from '../lib/projects';
   import { navigate } from '../lib/router.svelte';
+  import { tr } from '../lib/i18n';
 
   let { name, nested = false }: { name: string; nested?: boolean } = $props();
 
@@ -21,9 +22,9 @@
 </script>
 
 {#if nested}
-  <span class="chip project plink" role="link" tabindex="-1" title={`${projectLabel(name)} 프로젝트 보기`} use:go>{projectLabel(name)}</span>
+  <span class="chip project plink" role="link" tabindex="-1" title={tr('{name} 프로젝트 보기', { name: projectLabel(name) })} use:go>{projectLabel(name)}</span>
 {:else}
-  <a class="chip project plink" href={projectHref(name)} title={`${projectLabel(name)} 프로젝트 보기`} draggable="false">{projectLabel(name)}</a>
+  <a class="chip project plink" href={projectHref(name)} title={tr('{name} 프로젝트 보기', { name: projectLabel(name) })} draggable="false">{projectLabel(name)}</a>
 {/if}
 
 <style>

@@ -2,11 +2,12 @@
   // Tag chip input with autocomplete from GET /tags. Shared by every item kind.
   import { loadLookups, lookups } from '../lib/stores.svelte';
   import Icon from './Icon.svelte';
+  import { tr } from '../lib/i18n';
 
   let {
     value,
     onchange,
-    placeholder = '태그 추가',
+    placeholder = tr('태그 추가'),
     id = undefined,
     compact = false,
   }: {
@@ -95,7 +96,7 @@
   {#each value as tag (tag)}
     <span class="chip tag">
       {tag}
-      <button type="button" class="x" onclick={() => remove(tag)} aria-label={`태그 ${tag} 삭제`}>
+      <button type="button" class="x" onclick={() => remove(tag)} aria-label={tr('태그 {tag} 삭제', { tag })}>
         <Icon name="close" size={10} />
       </button>
     </span>

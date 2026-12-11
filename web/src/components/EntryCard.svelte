@@ -15,6 +15,7 @@
   import MarkdownView from './MarkdownView.svelte';
   import ProjectChip from './ProjectChip.svelte';
   import WorkStateControl from './WorkStateControl.svelte';
+  import { tr } from '../lib/i18n';
 
   /** A session without an end record still counts as running this long after its last activity. */
   const LIVE_WINDOW_MS = 30 * 60_000;
@@ -73,11 +74,11 @@
   const factsSummary = $derived.by(() => {
     if (!facts) return '';
     const parts: string[] = [];
-    if (facts.files.length) parts.push(`파일 ${facts.files.length}`);
-    if (facts.commands.length) parts.push(`명령 ${facts.commands.length}`);
-    if (facts.tests.length) parts.push(`테스트 ${facts.tests.length}`);
-    if (facts.git.commits.length) parts.push(`커밋 ${facts.git.commits.length}`);
-    if (facts.prompts.length) parts.push(`프롬프트 ${facts.prompts.length}`);
+    if (facts.files.length) parts.push(tr('파일 {n}', { n: facts.files.length }));
+    if (facts.commands.length) parts.push(tr('명령 {n}', { n: facts.commands.length }));
+    if (facts.tests.length) parts.push(tr('테스트 {n}', { n: facts.tests.length }));
+    if (facts.git.commits.length) parts.push(tr('커밋 {n}', { n: facts.git.commits.length }));
+    if (facts.prompts.length) parts.push(tr('프롬프트 {n}', { n: facts.prompts.length }));
     return parts.join(' · ');
   });
   const testState = $derived.by(() => {
@@ -138,7 +139,7 @@
       editing = false;
     } catch (e) {
       if (e instanceof ApiError && e.code === 'conflict' && e.current) conflict = e.current;
-      else toastError(e, '저장하지 못했습니다.');
+      else toastError(e, tr('저장하지 못했습니다.'));
     } finally {
       saving = false;
     }
@@ -166,7 +167,7 @@
       editing = false;
       onupdate(created);
     } catch (e) {
-      toastError(e, '새 칸을 저장하지 못했습니다.');
+      toastError(e, tr('새 칸을 저장하지 못했습니다.'));
     } finally {
       saving = false;
     }
@@ -186,9 +187,9 @@
     try {
       onupdate(await api.mergePending(entry.id));
       showPending = false;
-      toast('새 활동을 본문 아래에 합쳤습니다.');
+      toast(tr('새 활동을 본문 아래에 합쳤습니다.'));
     } catch (e) {
-      toastError(e, '합치지 못했습니다.');
+      toastError(e, tr('합치지 못했습니다.'));
     } finally {
       merging = false;
     }
@@ -196,13 +197,13 @@
 
   async function dismissPending(): Promise<void> {
     if (dismissing) return;
-    if (!confirm('따로 보관한 새 활동 서술을 버릴까요?\n직접 고친 본문과 사실 기록은 그대로 남습니다.')) return;
+    if (!confirm(tr('따로 보관한 새 활동 서술을 버릴까요?\n직접 고친 본문과 사실 기록은 그대로 남습니다.'))) return;
     dismissing = true;
     try {
       onupdate(await api.patchItem(entry.id, { pending_md: null }, entry.updated_at));
       showPending = false;
     } catch (e) {
-      toastError(e, '버리지 못했습니다.');
+      toastError(e, tr('버리지 못했습니다.'));
     } finally {
       dismissing = false;
     }
@@ -216,7 +217,7 @@
     try {
       onupdate(await api.patchItem(entry.id, { work_state: state }));
     } catch (e) {
-      toastError(e, '진행 상태를 바꾸지 못했습니다.');
+      toastError(e, tr('진행 상태를 바꾸지 못했습니다.'));
     } finally {
       stateSaving = false;
     }
@@ -246,16 +247,16 @@
   <header>
     {#if editing}
       <div class="edit-head">
-        <span class="time mono">{fmtTimeRange(entry.start_at, entry.end_at, zone) || '시간 없음'}</span>
+        <span class="time mono">{fmtTimeRange(entry.start_at, entry.end_at, zone) || tr('시간 없음')}</span>
         <input
           class="input title-input"
           bind:value={draftTitle}
           bind:this={titleInput}
           onkeydown={titleKeydown}
-          placeholder="제목"
-          aria-label="제목"
+          placeholder={tr('제목')}
+          aria-label={tr('제목')}
         />
-        {#if isNew}<span class="badge">새 칸 · 저장 전</span>{/if}
+        {#if isNew}<span class="badge">{tr('새 칸 · 저장 전')}</span>{/if}
       </div>
     {:else}
       <h3>
@@ -264,29 +265,29 @@
           aria-expanded={shown}
           aria-controls={`entry-body-${entry.id}`}
           onclick={() => ontoggle?.(!shown)}
-          title={shown ? '접기' : '펼치기'}
+          title={shown ? tr('접기') : tr('펼치기')}
         >
           <span class="twisty" aria-hidden="true"><Icon name={shown ? 'down' : 'right'} size={11} /></span>
-          <span class="time mono">{fmtTimeRange(entry.start_at, entry.end_at, zone) || '시간 없음'}</span>
+          <span class="time mono">{fmtTimeRange(entry.start_at, entry.end_at, zone) || tr('시간 없음')}</span>
           {#if entry.project}<ProjectChip name={entry.project} nested />{/if}
           {#if codeOf(entry)}<span class="code">{codeOf(entry)}</span>{/if}
-          <span class="title">{entry.title || '(제목 없음)'}</span>
+          <span class="title">{entry.title || tr('(제목 없음)')}</span>
           <span class="badges">
             {#if entry.work_state}
-              <span class={`wstate s-${entry.work_state}`} title="진행 상태 (보드)">{WORK_STATE_LABEL[entry.work_state]}</span>
+              <span class={`wstate s-${entry.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[entry.work_state]}</span>
             {/if}
-            {#if entry.pending_md}<span class="badge warn" title="직접 고친 뒤에 기록된 새 활동이 따로 보관되어 있습니다">새 활동</span>{/if}
+            {#if entry.pending_md}<span class="badge warn" title={tr('직접 고친 뒤에 기록된 새 활동이 따로 보관되어 있습니다')}>{tr('새 활동')}</span>{/if}
             {#if liveState === 'live'}
-              <span class="badge warn" title="세션이 아직 끝나지 않았습니다">세션 진행 중</span>
+              <span class="badge warn" title={tr('세션이 아직 끝나지 않았습니다')}>{tr('세션 진행 중')}</span>
             {:else if liveState === 'stale'}
-              <span class="badge" title="세션 종료가 기록되지 않았습니다 (마지막 활동 이후 30분 이상 지남)">종료 기록 없음</span>
+              <span class="badge" title={tr('세션 종료가 기록되지 않았습니다 (마지막 활동 이후 30분 이상 지남)')}>{tr('종료 기록 없음')}</span>
             {/if}
             {#if facts && !facts.has_narrative}
-              <span class="badge" title="세션이 서술을 남기지 않아 마지막 답변으로 본문을 만들었습니다">서술 없음</span>
+              <span class="badge" title={tr('세션이 서술을 남기지 않아 마지막 답변으로 본문을 만들었습니다')}>{tr('서술 없음')}</span>
             {/if}
             {#if testState}
-              <span class={`badge ${testState === 'passed' ? 'ok' : testState === 'failed' ? 'fail' : 'unknown'}`} title="마지막 테스트 실행 (도구 출력 기준)">
-                테스트 {testState === 'passed' ? '통과' : testState === 'failed' ? '실패' : '알 수 없음'}
+              <span class={`badge ${testState === 'passed' ? 'ok' : testState === 'failed' ? 'fail' : 'unknown'}`} title={tr('마지막 테스트 실행 (도구 출력 기준)')}>
+                {testState === 'passed' ? tr('테스트 통과') : testState === 'failed' ? tr('테스트 실패') : tr('테스트 알 수 없음')}
               </span>
             {/if}
             <span class={`badge ${origin.cls}`} title={origin.title}>{origin.label}</span>
@@ -295,12 +296,12 @@
       </h3>
       {#if !shown}
         <p class="oneline">
-          {#if outline.line}<span class="line">{outline.line}</span>{:else if !entry.body_md.trim()}<span class="line faint">본문 없음</span>{/if}
-          {#if outline.remaining > 0}<span class="todo">남은 일 {outline.remaining}</span>{/if}
+          {#if outline.line}<span class="line">{outline.line}</span>{:else if !entry.body_md.trim()}<span class="line faint">{tr('본문 없음')}</span>{/if}
+          {#if outline.remaining > 0}<span class="todo">{tr('남은 일 {n}', { n: outline.remaining })}</span>{/if}
         </p>
         {#if !entry.work_state && !isNew}
-          <button class="btn small to-board" onclick={() => setWorkState('todo')} disabled={stateSaving} title="진행 상태를 ‘대기’ 로 두어 보드에 올립니다">
-            <Icon name="board" size={12} />보드에 올리기
+          <button class="btn small to-board" onclick={() => setWorkState('todo')} disabled={stateSaving} title={tr('진행 상태를 ‘대기’ 로 두어 보드에 올립니다')}>
+            <Icon name="board" size={12} />{tr('보드에 올리기')}
           </button>
         {/if}
       {/if}
@@ -311,22 +312,22 @@
     <div class="detail" id={`entry-body-${entry.id}`}>
       {#if !editing}
         <div class="meta">
-          {#if minutes !== null}<span class="muted">{facts ? '활동 ' : ''}{fmtMinutes(minutes)}</span>{/if}
+          {#if minutes !== null}<span class="muted">{facts ? tr('활동 {time}', { time: fmtMinutes(minutes) }) : fmtMinutes(minutes)}</span>{/if}
           {#each entry.tags as t (t)}<span class="chip tag">{t}</span>{/each}
           <span class="spacer"></span>
           <WorkStateControl value={entry.work_state} onchange={setWorkState} disabled={stateSaving} />
           <span class="tools">
             {#if !entry.work_state}
-              <button class="btn ghost small" onclick={() => setWorkState('todo')} disabled={stateSaving} title="진행 상태를 ‘대기’ 로 두어 보드에 올립니다">
-                <Icon name="board" size={13} />보드에 올리기
+              <button class="btn ghost small" onclick={() => setWorkState('todo')} disabled={stateSaving} title={tr('진행 상태를 ‘대기’ 로 두어 보드에 올립니다')}>
+                <Icon name="board" size={13} />{tr('보드에 올리기')}
               </button>
             {/if}
-            <button class="btn ghost small" onclick={beginEdit} title="본문 편집"><Icon name="edit" size={13} />편집</button>
-            <button class="btn ghost small" onclick={() => onproperties(entry.id)} title="시간, 태그, 프로젝트, 연결 태스크">
-              <Icon name="props" size={13} />속성
+            <button class="btn ghost small" onclick={beginEdit} title={tr('본문 편집')}><Icon name="edit" size={13} />{tr('편집')}</button>
+            <button class="btn ghost small" onclick={() => onproperties(entry.id)} title={tr('시간, 태그, 프로젝트, 연결 태스크')}>
+              <Icon name="props" size={13} />{tr('속성')}
             </button>
-            <button class="btn ghost small" onclick={() => onhistory(entry.id)} title="수정 이력과 복원">
-              <Icon name="history" size={13} />이력
+            <button class="btn ghost small" onclick={() => onhistory(entry.id)} title={tr('수정 이력과 복원')}>
+              <Icon name="history" size={13} />{tr('이력')}
             </button>
           </span>
         </div>
@@ -335,14 +336,14 @@
       {#if entry.pending_md}
         <div class="pending" role="status">
           <div class="row wrap">
-            <strong>수정 이후 새 활동</strong>
-            <span class="muted">직접 고친 본문은 그대로 두고, 그 뒤에 기록된 내용을 따로 보관했습니다.</span>
+            <strong>{tr('수정 이후 새 활동')}</strong>
+            <span class="muted">{tr('직접 고친 본문은 그대로 두고, 그 뒤에 기록된 내용을 따로 보관했습니다.')}</span>
             <span class="spacer"></span>
             <button class="btn small" aria-expanded={showPending} onclick={() => (showPending = !showPending)}>
-              {showPending ? '접기' : '내용 보기'}
+              {showPending ? tr('접기') : tr('내용 보기')}
             </button>
-            <button class="btn small" onclick={dismissPending} disabled={dismissing} title="보관한 새 서술을 지웁니다. 본문과 사실 기록은 그대로입니다.">버리기</button>
-            <button class="btn small primary" onclick={merge} disabled={merging}><Icon name="merge" size={12} />합치기</button>
+            <button class="btn small" onclick={dismissPending} disabled={dismissing} title={tr('보관한 새 서술을 지웁니다. 본문과 사실 기록은 그대로입니다.')}>{tr('버리기')}</button>
+            <button class="btn small primary" onclick={merge} disabled={merging}><Icon name="merge" size={12} />{tr('합치기')}</button>
           </div>
           {#if showPending}
             <div class="pending-body"><MarkdownView source={entry.pending_md} compact /></div>
@@ -353,9 +354,9 @@
       {#if editing}
         {#if conflict}
           <div class="conflict" role="alert">
-            <span>편집하는 동안 이 칸이 다른 곳에서 바뀌었습니다.</span>
-            <button class="btn small" onclick={takeServerVersion}>바뀐 내용 불러오기</button>
-            <button class="btn small" onclick={() => save(true)}>내 내용으로 덮어쓰기</button>
+            <span>{tr('편집하는 동안 이 칸이 다른 곳에서 바뀌었습니다.')}</span>
+            <button class="btn small" onclick={takeServerVersion}>{tr('바뀐 내용 불러오기')}</button>
+            <button class="btn small" onclick={() => save(true)}>{tr('내 내용으로 덮어쓰기')}</button>
           </div>
         {/if}
         <div class="editor">
@@ -366,33 +367,33 @@
             onsave={() => save()}
             oncancel={cancelEdit}
             storageKey="worktrail.editor.entry"
-            ariaLabel="칸 본문"
-            placeholder="무엇을 했는지 쓰세요. ## 제목, - 목록, [ ] 할 일처럼 입력하면 바로 서식이 됩니다."
+            ariaLabel={tr('칸 본문')}
+            placeholder={tr('무엇을 했는지 쓰세요. ## 제목, - 목록, [ ] 할 일처럼 입력하면 바로 서식이 됩니다.')}
             autofocus={!isNew}
           >
             {#snippet actions()}
-              <span class="faint hint"><kbd>Ctrl</kbd> <kbd>Enter</kbd> 저장 · <kbd>Esc</kbd> 취소</span>
-              <button class="btn small" onclick={cancelEdit} disabled={saving}>취소</button>
-              <button class="btn small primary" onclick={() => save()} disabled={saving}>{saving ? '저장 중…' : '저장'}</button>
+              <span class="faint hint"><kbd>Ctrl</kbd> <kbd>Enter</kbd> {tr('저장')} · <kbd>Esc</kbd> {tr('취소')}</span>
+              <button class="btn small" onclick={cancelEdit} disabled={saving}>{tr('취소')}</button>
+              <button class="btn small primary" onclick={() => save()} disabled={saving}>{saving ? tr('저장 중…') : tr('저장')}</button>
             {/snippet}
           </EditorPane>
         </div>
         {#if isNew}
-          <p class="lock-note faint">저장하기 전에는 서버에 아무것도 만들지 않습니다. 제목과 본문이 모두 비어 있으면 저장해도 칸이 생기지 않습니다.</p>
+          <p class="lock-note faint">{tr('저장하기 전에는 서버에 아무것도 만들지 않습니다. 제목과 본문이 모두 비어 있으면 저장해도 칸이 생기지 않습니다.')}</p>
         {:else if entry.source === 'claude_code' && !entry.locked_fields.includes('body_md')}
-          <p class="lock-note faint">저장하면 이 칸의 본문은 자동 갱신에서 빠지고, 이후 활동은 따로 보관됩니다.</p>
+          <p class="lock-note faint">{tr('저장하면 이 칸의 본문은 자동 갱신에서 빠지고, 이후 활동은 따로 보관됩니다.')}</p>
         {/if}
       {:else if displayBody.trim()}
         <div class="body"><MarkdownView source={displayBody} compact /></div>
       {:else if !entry.body_md.trim()}
-        <div class="body faint">본문이 없습니다. <button class="linklike" onclick={beginEdit}>쓰기</button></div>
+        <div class="body faint">{tr('본문이 없습니다.')} <button class="linklike" onclick={beginEdit}>{tr('쓰기')}</button></div>
       {/if}
 
       {#if facts && !editing}
         <details class="factbox">
           <summary>
-            <span class="lead">사실</span>
-            <span class="muted">{factsSummary || '기록된 활동 없음'}</span>
+            <span class="lead">{tr('사실')}</span>
+            <span class="muted">{factsSummary || tr('기록된 활동 없음')}</span>
           </summary>
           <FactsPanel {facts} />
         </details>

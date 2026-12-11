@@ -1,6 +1,7 @@
 <script lang="ts">
   import { dismissToast, toasts } from '../lib/stores.svelte';
   import Icon from './Icon.svelte';
+  import { tr } from '../lib/i18n';
 </script>
 
 <div class="toasts" aria-live="polite">
@@ -17,7 +18,7 @@
           }}>{action.label}</button
         >
       {/if}
-      <button class="btn ghost icon small" onclick={() => dismissToast(t.id)} aria-label="알림 닫기">
+      <button class="btn ghost icon small" onclick={() => dismissToast(t.id)} aria-label={tr('알림 닫기')}>
         <Icon name="close" size={12} />
       </button>
     </div>

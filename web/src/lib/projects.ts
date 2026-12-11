@@ -1,6 +1,7 @@
 // Project view helpers: links, short paths, periods and the weekly activity strip. Pure functions.
 import type { CaptureState, JournalDaySummary, ProjectSummary, SessionSummary } from './types';
 import { fmtMinutes, parseDateStr, toWall } from './time';
+import { tr } from './i18n';
 
 /** Path segment that stands for "items without a project" (docs/api-v1.md). */
 export const NO_PROJECT = '~none';
@@ -13,16 +14,16 @@ export function projectOfParam(param: string): string {
   return param === NO_PROJECT ? '' : param;
 }
 export function projectLabel(name: string): string {
-  return name === '' ? '프로젝트 없음' : name;
+  return name === '' ? tr('프로젝트 없음') : name;
 }
 export function boardHref(name: string): string {
   return name === '' ? '/board' : `/board?project=${encodeURIComponent(name)}`;
 }
 
 export const CAPTURE_LABEL: Record<CaptureState, { label: string; title: string }> = {
-  on: { label: '기록 중', title: '이 폴더에서 하는 세션을 기록합니다' },
-  off: { label: '기록 꺼짐', title: '이 폴더의 세션은 기록하지 않습니다' },
-  pending: { label: '기록 승인 대기', title: '이 폴더를 기록할지 아직 정하지 않았습니다' },
+  on: { label: tr('기록 중'), title: tr('이 폴더에서 하는 세션을 기록합니다') },
+  off: { label: tr('기록 꺼짐'), title: tr('이 폴더의 세션은 기록하지 않습니다') },
+  pending: { label: tr('기록 승인 대기'), title: tr('이 폴더를 기록할지 아직 정하지 않았습니다') },
 };
 
 /** "~/work/blog-engine", or "…/roles/backup/tasks" when it is long: the home folder and the middle are cut. */
@@ -52,8 +53,8 @@ export function periodText(first: string | null, last: string | null, tz: string
 /** "11/18–11/24 · 5일 · 활동 6시간 20분" */
 export function sessionPeriod(s: Pick<SessionSummary, 'first_at' | 'last_at' | 'days' | 'active_minutes'>, tz: string, nowYear: number): string {
   const parts = [periodText(s.first_at, s.last_at, tz, nowYear)];
-  if (s.days.length > 1) parts.push(`${s.days.length}일`);
-  parts.push(`활동 ${fmtMinutes(s.active_minutes)}`);
+  if (s.days.length > 1) parts.push(tr('{n}일', { n: s.days.length }));
+  parts.push(tr('활동 {time}', { time: fmtMinutes(s.active_minutes) }));
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -65,12 +66,13 @@ function dayNumber(dateStr: string): number {
 export function agoText(dateStr: string, today: string): string {
   const d = dayNumber(today) - dayNumber(dateStr);
   if (!Number.isFinite(d)) return '';
-  if (d <= 0) return '오늘';
-  if (d === 1) return '어제';
-  if (d < 14) return `${d}일 전`;
-  if (d < 60) return `${Math.floor(d / 7)}주 전`;
-  if (d < 365) return `${Math.floor(d / 30)}달 전`;
-  return `${Math.floor(d / 365)}년 전`;
+  if (d <= 0) return tr('오늘');
+  if (d === 1) return tr('어제');
+  if (d < 14) return tr('{n}일 전', { n: d });
+  if (d < 60) return tr('{n}주 전', { n: Math.floor(d / 7) });
+  if (d < 365) return tr('{n}달 전', { n: Math.floor(d / 30) });
+  if (d < 730) return tr('1년 전');
+  return tr('{n}년 전', { n: Math.floor(d / 365) });
 }
 
 /**
@@ -109,12 +111,12 @@ export function filterProjects(list: readonly ProjectSummary[], text: string): P
 /** Fact chips of a session; zero counts are left out. */
 export function factChips(c: SessionSummary['counts']): { text: string; cls: string }[] {
   const out: { text: string; cls: string }[] = [];
-  if (c.files) out.push({ text: `파일 ${c.files}`, cls: '' });
-  if (c.commands) out.push({ text: `명령 ${c.commands}`, cls: '' });
-  if (c.tests_passed) out.push({ text: `테스트 통과 ${c.tests_passed}`, cls: 'ok' });
-  if (c.tests_failed) out.push({ text: `테스트 실패 ${c.tests_failed}`, cls: 'fail' });
-  if (c.commits) out.push({ text: `커밋 ${c.commits}`, cls: '' });
-  if (c.prompts) out.push({ text: `요청 ${c.prompts}`, cls: '' });
+  if (c.files) out.push({ text: tr('파일 {n}', { n: c.files }), cls: '' });
+  if (c.commands) out.push({ text: tr('명령 {n}', { n: c.commands }), cls: '' });
+  if (c.tests_passed) out.push({ text: tr('테스트 통과 {n}', { n: c.tests_passed }), cls: 'ok' });
+  if (c.tests_failed) out.push({ text: tr('테스트 실패 {n}', { n: c.tests_failed }), cls: 'fail' });
+  if (c.commits) out.push({ text: tr('커밋 {n}', { n: c.commits }), cls: '' });
+  if (c.prompts) out.push({ text: tr('요청 {n}', { n: c.prompts }), cls: '' });
   return out;
 }
 
@@ -126,7 +128,8 @@ export function dayTitle(entryTitle: string, sessionTitle: string | null, index:
   let t = entryTitle.trim();
   const s = (sessionTitle ?? '').trim();
   if (s && t.startsWith(s)) t = t.slice(s.length).replace(/^[\s·:\-–—]+/, '').trim();
-  const nth = /^\((\d+일차)\)$/.exec(t);
-  if (nth) return nth[1];
-  return t || `${index + 1}일차`;
+  // The server writes the day marker in Korean; it is shown in the chosen language.
+  const nth = /^\((\d+)일차\)$/.exec(t);
+  if (nth) return tr('{n}일차', { n: nth[1] });
+  return t || tr('{n}일차', { n: index + 1 });
 }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n';
   // CodeMirror 6 Markdown source editor. This file is only reached through a dynamic import,
   // so CodeMirror stays out of the first-screen bundle.
   import { onMount, untrack } from 'svelte';
@@ -130,7 +131,7 @@
           EditorView.lineWrapping,
           cmPlaceholder(placeholder),
           theme,
-          EditorView.contentAttributes.of({ 'aria-label': '마크다운 원문', spellcheck: 'false' }),
+          EditorView.contentAttributes.of({ 'aria-label': tr('마크다운 원문'), spellcheck: 'false' }),
           EditorView.updateListener.of((u) => {
             if (!u.docChanged) return;
             lastEmitted = u.state.doc.toString();

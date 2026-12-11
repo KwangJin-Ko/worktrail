@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from '../lib/i18n';
   // Renders Markdown through the lazily loaded markdown chunk. Output is sanitized there (DOMPurify).
   import { loadMarkdown, renderMarkdownSync } from '../lib/markdown-lazy';
   import { isRecordCode, scrollToHeading } from '../lib/heading-links';
@@ -36,7 +37,7 @@
     for (const a of host.querySelectorAll<HTMLAnchorElement>('a.wikilink')) {
       const missing = !!a.dataset.wiki && !isRecordCode(a.dataset.wiki) && !knownTitles.has(a.dataset.wiki);
       a.classList.toggle('missing', missing);
-      a.title = missing ? '아직 없는 문서 - 누르면 만들 수 있습니다' : '';
+      a.title = missing ? tr('아직 없는 문서 - 누르면 만들 수 있습니다') : '';
     }
   });
 </script>
@@ -44,7 +45,7 @@
 {#if failed}
   <pre class="raw">{source}</pre>
 {:else if !ready}
-  <div class="faint">본문 표시 준비 중…</div>
+  <div class="faint">{tr('본문 표시 준비 중…')}</div>
 {:else}
   <!-- eslint-disable-next-line svelte/no-at-html-tags -- sanitized in lib/markdown.ts -->
   <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

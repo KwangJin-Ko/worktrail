@@ -4,6 +4,7 @@
 // The stored format stays Markdown. Source preservation (preserveSourceCtx) is the round-trip guard:
 // an unedited document serializes to the exact text it was loaded from, and after an edit only the
 // top-level blocks that changed are written anew.
+import { tr } from '../i18n';
 import {
   Editor, commandsCtx, defaultValueCtx, documentSerializerCtx, editorViewCtx, editorViewOptionsCtx,
   markdownSourceKey, parserCtx, preserveSourceCtx, remarkStringifyOptionsCtx, rootCtx,
@@ -90,14 +91,14 @@ export interface WysiwygOptions {
 function insertStored(view: EditorView, stored: { url: string; name: string }): void {
   const { schema } = view.state;
   const info = fileInfo(stored.url);
-  let tr = view.state.tr;
+  let tx = view.state.tr;
   if (info?.kind === 'image' && schema.nodes.image) {
-    tr = tr.replaceSelectionWith(schema.nodes.image.create({ src: stored.url, alt: stored.name }));
+    tx = tx.replaceSelectionWith(schema.nodes.image.create({ src: stored.url, alt: stored.name }));
   } else {
     const link = schema.marks.link.create({ href: stored.url });
-    tr = tr.replaceSelectionWith(schema.text(stored.name, [link]), false).insertText(' ');
+    tx = tx.replaceSelectionWith(schema.text(stored.name, [link]), false).insertText(' ');
   }
-  view.dispatch(tr.scrollIntoView());
+  view.dispatch(tx.scrollIntoView());
 }
 
 export interface WysiwygHandle {
@@ -158,9 +159,9 @@ const safeImage = imageSchema.extendSchema((prev) => (ctx) => {
           'data-src': src,
           'data-alt': alt,
           'data-title': title,
-          title: `${src}\n외부 이미지는 자동으로 불러오지 않습니다.`,
+          title: tr('{src}\n외부 이미지는 자동으로 불러오지 않습니다.', { src }),
         },
-        `이미지: ${alt || src}`,
+        tr('이미지: {name}', { name: alt || src }),
       ];
     },
   };
@@ -206,20 +207,20 @@ const taskListInputRule = $inputRule(
       const $start = state.doc.resolve(start);
       if ($start.parent.type !== paragraphSchema.type(ctx)) return null;
       for (let d = $start.depth; d > 0; d--) if ($start.node(d).type === listItemSchema.type(ctx)) return null;
-      const tr = state.tr.delete(start, end);
-      const range = tr.doc.resolve(start).blockRange();
+      const tx = state.tr.delete(start, end);
+      const range = tx.doc.resolve(start).blockRange();
       const wrapping = range && findWrapping(range, bulletListSchema.type(ctx));
       if (!range || !wrapping) return null;
-      tr.wrap(range, wrapping);
-      const $pos = tr.doc.resolve(tr.mapping.map(start));
+      tx.wrap(range, wrapping);
+      const $pos = tx.doc.resolve(tx.mapping.map(start));
       for (let d = $pos.depth; d > 0; d--) {
         const node = $pos.node(d);
         if (node.type === listItemSchema.type(ctx)) {
-          tr.setNodeMarkup($pos.before(d), undefined, { ...node.attrs, checked: /x/i.test(match[1] ?? '') });
+          tx.setNodeMarkup($pos.before(d), undefined, { ...node.attrs, checked: /x/i.test(match[1] ?? '') });
           break;
         }
       }
-      return tr;
+      return tx;
     }),
 );
 
@@ -414,7 +415,7 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
                 if (node.type.name !== 'wikilink') return;
                 const { title } = wikiParts(parseWiki(String(node.attrs.raw)).target);
                 if (title && !isRecordCode(title) && !known!.has(title)) {
-                  decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'missing', title: '아직 없는 문서 - 누르면 만들 수 있습니다' }));
+                  decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'missing', title: tr('아직 없는 문서 - 누르면 만들 수 있습니다') }));
                 }
               });
             }
@@ -463,21 +464,21 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
         const m = /^```([\w+#.-]*)$/.exec($from.parent.textContent);
         if (m && $from.parent.childCount === 1) {
           const ctx = ctxRef!;
-          const tr = state.tr
+          const tx = state.tr
             .delete($from.start(), $from.end())
             .setBlockType($from.start(), $from.start(), codeBlockSchema.type(ctx), { language: m[1] });
-          view.dispatch(tr.scrollIntoView());
+          view.dispatch(tx.scrollIntoView());
           return true;
         }
       }
       // Two empty lines at the end of a code block leave it.
       if (inCode && $from.parentOffset === $from.parent.content.size && /\n\n$/.test($from.parent.textContent)) {
         const after = $from.after();
-        const tr = state.tr.delete($from.pos - 2, $from.pos);
-        const at = tr.mapping.map(after);
-        tr.insert(at, state.schema.nodes.paragraph.create());
-        tr.setSelection(TextSelection.create(tr.doc, at + 1));
-        view.dispatch(tr.scrollIntoView());
+        const tx = state.tr.delete($from.pos - 2, $from.pos);
+        const at = tx.mapping.map(after);
+        tx.insert(at, state.schema.nodes.paragraph.create());
+        tx.setSelection(TextSelection.create(tx.doc, at + 1));
+        view.dispatch(tx.scrollIntoView());
         return true;
       }
     }
@@ -486,9 +487,9 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
       const container = $from.node($from.depth - 1);
       if ($from.index($from.depth - 1) === container.childCount - 1) {
         const after = $from.after();
-        const tr = state.tr.insert(after, state.schema.nodes.paragraph.create());
-        tr.setSelection(TextSelection.create(tr.doc, after + 1));
-        view.dispatch(tr.scrollIntoView());
+        const tx = state.tr.insert(after, state.schema.nodes.paragraph.create());
+        tx.setSelection(TextSelection.create(tx.doc, after + 1));
+        view.dispatch(tx.scrollIntoView());
         return true;
       }
     }
@@ -509,8 +510,8 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
       // Backspace right after a wiki link opens it up as text again: [[제목] - type ] to close it.
       const raw = String($from.nodeBefore.attrs.raw);
       const from = $from.pos - $from.nodeBefore.nodeSize;
-      const tr = state.tr.replaceWith(from, $from.pos, state.schema.text(`[[${raw}]`));
-      view.dispatch(tr.setSelection(Selection.near(tr.doc.resolve(from + raw.length + 3), -1)).scrollIntoView());
+      const tx = state.tr.replaceWith(from, $from.pos, state.schema.text(`[[${raw}]`));
+      view.dispatch(tx.setSelection(Selection.near(tx.doc.resolve(from + raw.length + 3), -1)).scrollIntoView());
       return true;
     }
     return false;
@@ -552,7 +553,7 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
         attributes: {
           class: 'md ws-prose',
           spellcheck: 'false',
-          'aria-label': options.ariaLabel ?? '본문',
+          'aria-label': options.ariaLabel ?? tr('본문'),
           'aria-multiline': 'true',
         },
         handleKeyDown,

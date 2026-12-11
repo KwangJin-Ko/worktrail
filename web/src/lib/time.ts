@@ -1,5 +1,6 @@
 // Time helpers. Timestamps on the wire are RFC 3339 UTC; the UI shows them in the OWNER's
 // time zone (from GET /me), not the browser's, so the journal reads the same from any machine.
+import { isKorean, tr } from './i18n';
 
 export interface Wall {
   y: number;
@@ -109,17 +110,38 @@ export function fmtTimeRange(start: string | null, end: string | null, tz: strin
   return a || b || '';
 }
 
-/** "1시간 25분", "40분", "0분" */
+/** "1시간 25분", "40분", "0분" (English: "1h 25m", "40m", "0m") */
 export function fmtMinutes(min: number | null | undefined): string {
   const n = Math.max(0, Math.round(min ?? 0));
   const h = Math.floor(n / 60);
   const m = n % 60;
-  if (h && m) return `${h}시간 ${m}분`;
-  if (h) return `${h}시간`;
-  return `${m}분`;
+  if (h && m) return tr('{h}시간 {m}분', { h, m });
+  if (h) return tr('{h}시간', { h });
+  return tr('{m}분', { m });
 }
 
-const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const WEEKDAYS = isKorean ? ['일', '월', '화', '수', '목', '금', '토'] : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** "12월" (English: "Dec"); m is 1..12. */
+export function monthLabel(m: number): string {
+  return isKorean ? `${m}월` : MONTHS_EN[m - 1];
+}
+
+/** "2026년" (English: "2026") */
+export function yearLabel(y: number): string {
+  return isKorean ? `${y}년` : String(y);
+}
+
+/** "2026년 12월" (English: "Dec 2026") */
+export function fmtYearMonth(y: number, m: number): string {
+  return isKorean ? `${y}년 ${m}월` : `${MONTHS_EN[m - 1]} ${y}`;
+}
+
+/** "12월 9일" (English: "Dec 9") */
+export function fmtMonthDay(m: number, d: number): string {
+  return isKorean ? `${m}월 ${d}일` : `${MONTHS_EN[m - 1]} ${d}`;
+}
 
 export function parseDateStr(s: string): { y: number; m: number; d: number } | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
@@ -140,17 +162,19 @@ export function weekdayOf(dateStr: string): number {
   return new Date(Date.UTC(p.y, p.m - 1, p.d)).getUTCDay();
 }
 
-/** "2026년 12월 9일 (수)" */
+/** "2026년 12월 9일 (수)" (English: "Wed, Dec 9, 2026") */
 export function fmtDateLong(dateStr: string): string {
   const p = parseDateStr(dateStr);
   if (!p) return dateStr;
+  if (!isKorean) return `${WEEKDAYS[weekdayOf(dateStr)]}, ${MONTHS_EN[p.m - 1]} ${p.d}, ${p.y}`;
   return `${p.y}년 ${p.m}월 ${p.d}일 (${WEEKDAYS[weekdayOf(dateStr)]})`;
 }
 
-/** "12월 9일 (수)" */
+/** "12월 9일 (수)" (English: "Wed, Dec 9") */
 export function fmtDateShort(dateStr: string): string {
   const p = parseDateStr(dateStr);
   if (!p) return dateStr;
+  if (!isKorean) return `${WEEKDAYS[weekdayOf(dateStr)]}, ${MONTHS_EN[p.m - 1]} ${p.d}`;
   return `${p.m}월 ${p.d}일 (${WEEKDAYS[weekdayOf(dateStr)]})`;
 }
 
@@ -205,9 +229,10 @@ export function floatingToInstant(d: Date, tz: string): Date {
   );
 }
 
-/** "12월 9일 14:02" for revision lists and save stamps. */
+/** "12월 9일 14:02" (English: "Dec 9, 14:02") for revision lists and save stamps. */
 export function fmtDateTime(iso: string | null, tz: string): string {
   if (!iso) return '';
   const w = toWall(iso, tz);
+  if (!isKorean) return `${MONTHS_EN[w.m - 1]} ${w.d}, ${pad(w.h)}:${pad(w.mi)}`;
   return `${w.m}월 ${w.d}일 ${pad(w.h)}:${pad(w.mi)}`;
 }

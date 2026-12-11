@@ -1,4 +1,5 @@
 // Markdown -> sanitized HTML. Loaded lazily (see markdown-lazy.ts) so the shell paints first.
+import { tr } from './i18n';
 import MarkdownIt from 'markdown-it';
 import DOMPurify from 'dompurify';
 import { wikiHref, wikiParts } from './heading-links';
@@ -44,8 +45,8 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
   const src = String(token.attrGet('src') ?? '');
   if (SAFE_SRC.test(src.trim())) return defaultImage(tokens, idx, options, env, self);
   const alt = self.renderInlineAsText(token.children ?? [], options, env);
-  const label = md.utils.escapeHtml(`이미지: ${alt || src}`);
-  return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.">${label}</a>`;
+  const label = md.utils.escapeHtml(tr('이미지: {name}', { name: alt || src }));
+  return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="${md.utils.escapeHtml(tr('외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.'))}">${label}</a>`;
 };
 
 // GitHub-style task items: "- [ ] 할 일" / "- [x] 한 일" get a (read-only) box instead of the brackets.
@@ -61,7 +62,7 @@ md.core.ruler.after('inline', 'task_items', (state) => {
     first.content = first.content.slice(m[0].length);
     tokens[i - 2].attrJoin('class', checked ? 'task done' : 'task');
     const box = new state.Token('html_inline', '', 0);
-    box.content = `<span class="task-box" role="img" aria-label="${checked ? '완료' : '할 일'}">${checked ? '✓' : ''}</span>`;
+    box.content = `<span class="task-box" role="img" aria-label="${checked ? tr('완료') : tr('할 일')}">${checked ? '✓' : ''}</span>`;
     inline.children!.unshift(box);
   }
 });

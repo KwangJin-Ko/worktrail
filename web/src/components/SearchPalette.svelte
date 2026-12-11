@@ -5,17 +5,21 @@
   import { itemHref } from '../lib/labels';
   import { navigate } from '../lib/router.svelte';
   import { palette } from '../lib/stores.svelte';
+  import { isKorean, tr } from '../lib/i18n';
   import Icon from './Icon.svelte';
   import SearchResultRow from './SearchResultRow.svelte';
 
   const LIMIT = 8;
   const JUMPS = [
-    { label: '오늘 일지', href: '/journal' },
-    { label: '문서', href: '/pages' },
-    { label: '타임테이블', href: '/timetable' },
-    { label: '간트', href: '/gantt' },
-    { label: '검색 화면 (필터)', href: '/search' },
+    { label: tr('오늘 일지'), href: '/journal' },
+    { label: isKorean ? '문서' : 'Documents', href: '/pages' },
+    { label: tr('타임테이블'), href: '/timetable' },
+    { label: tr('간트'), href: '/gantt' },
+    { label: tr('검색 화면 (필터)'), href: '/search' },
   ];
+  // The words around the key caps in the footer.
+  const moveParts = tr('{keys} 이동').split('{keys}');
+  const openParts = tr('{keys} 열기').split('{keys}');
 
   let dialog: HTMLDialogElement | undefined = $state();
   let q = $state('');
@@ -108,7 +112,7 @@
   onclick={(e) => {
     if (e.target === dialog) dialog?.close();
   }}
-  aria-label="빠른 검색"
+  aria-label={tr('빠른 검색')}
 >
   <div class="box">
     <Icon name="search" />
@@ -116,13 +120,13 @@
     <input
       bind:value={q}
       {onkeydown}
-      placeholder="일지, 문서, 태스크 검색…"
-      aria-label="검색어"
+      placeholder={tr('일지, 문서, 태스크 검색…')}
+      aria-label={tr('검색어')}
       autocomplete="off"
       spellcheck="false"
       autofocus
     />
-    {#if busy}<span class="faint small">찾는 중…</span>{/if}
+    {#if busy}<span class="faint small">{tr('찾는 중…')}</span>{/if}
     <kbd>Esc</kbd>
   </div>
 
@@ -137,7 +141,7 @@
     {#if error}
       <p class="msg err" role="alert">{error}</p>
     {:else if !trimmed}
-      <p class="group">바로 가기</p>
+      <p class="group">{tr('바로 가기')}</p>
       {#each JUMPS as j, i (j.href)}
         <a class="jump" class:active={i === active} href={j.href}>{j.label}</a>
       {/each}
@@ -146,16 +150,16 @@
         <SearchResultRow result={r} active={i === active} compact />
       {/each}
       {#if !busy && results.length === 0}
-        <p class="msg">‘{trimmed}’ 에 맞는 항목이 없습니다. 글자 그대로만 찾으므로 띄어쓰기를 바꿔 보세요.</p>
+        <p class="msg">{tr('‘{q}’ 에 맞는 항목이 없습니다. 글자 그대로만 찾으므로 띄어쓰기를 바꿔 보세요.', { q: trimmed })}</p>
       {/if}
       <a class="jump all" class:active={active === results.length} href={`/search?q=${encodeURIComponent(trimmed)}`}>
-        {total > results.length ? `전체 결과 ${total}개 보기` : '검색 화면에서 필터로 좁히기'}
+        {total > results.length ? tr('전체 결과 {n}개 보기', { n: total }) : tr('검색 화면에서 필터로 좁히기')}
       </a>
     {/if}
   </div>
   <div class="foot faint">
-    <span><kbd>↑</kbd> <kbd>↓</kbd> 이동</span>
-    <span><kbd>Enter</kbd> 열기</span>
+    <span>{moveParts[0]}<kbd>↑</kbd> <kbd>↓</kbd>{moveParts[1] ?? ''}</span>
+    <span>{openParts[0]}<kbd>Enter</kbd>{openParts[1] ?? ''}</span>
   </div>
 </dialog>
 

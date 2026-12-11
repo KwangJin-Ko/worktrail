@@ -9,6 +9,7 @@
   import { BOARD_KIND_LABEL, KIND_LABEL, WORK_STATES, WORK_STATE_LABEL, itemHref, codeOf } from '../lib/labels';
   import { dropIndex, matchesText, neighbourState, planDrop } from '../lib/board';
   import { fmtTimeRange, toWall } from '../lib/time';
+  import { isKorean, tr } from '../lib/i18n';
   import { navigate, router } from '../lib/router.svelte';
   import { toast, toastError, tz } from '../lib/stores.svelte';
   import Icon from '../components/Icon.svelte';
@@ -18,12 +19,28 @@
 
   const DONE_DAYS = 30;
   const KINDS: { value: Kind | ''; label: string }[] = [
-    { value: '', label: '전체' },
+    { value: '', label: tr('전체') },
     { value: 'entry', label: BOARD_KIND_LABEL.entry },
     { value: 'task', label: BOARD_KIND_LABEL.task },
     { value: 'page', label: BOARD_KIND_LABEL.page },
   ];
-  const MOVE_TO: Record<WorkState, string> = { planning: '기획으로', todo: '대기로', doing: '진행 중으로', ops: '운영으로', done: '완료로', cancelled: '취소로' };
+  // Whole sentences per state: the Korean particle (으로/로) depends on the state's name.
+  const MOVE_TO: Record<WorkState, string> = {
+    planning: tr('기획으로 옮기기'),
+    todo: tr('대기로 옮기기'),
+    doing: tr('진행 중으로 옮기기'),
+    ops: tr('운영으로 옮기기'),
+    done: tr('완료로 옮기기'),
+    cancelled: tr('취소로 옮기기'),
+  };
+  const MOVED_TO: Record<WorkState, (title: string) => string> = {
+    planning: (title) => tr('‘{title}’ 을 기획으로 옮겼습니다.', { title }),
+    todo: (title) => tr('‘{title}’ 을 대기로 옮겼습니다.', { title }),
+    doing: (title) => tr('‘{title}’ 을 진행 중으로 옮겼습니다.', { title }),
+    ops: (title) => tr('‘{title}’ 을 운영으로 옮겼습니다.', { title }),
+    done: (title) => tr('‘{title}’ 을 완료로 옮겼습니다.', { title }),
+    cancelled: (title) => tr('‘{title}’ 을 취소로 옮겼습니다.', { title }),
+  };
   const COLLAPSED_KEY = 'worktrail.board.collapsed';
   const ALL_DONE_KEY = 'worktrail.board.allDone';
 
@@ -84,7 +101,7 @@
   });
 
   $effect(() => {
-    document.title = `보드 · ${APP_NAME}`;
+    document.title = `${tr('보드')} · ${APP_NAME}`;
   });
 
   $effect(() => {
@@ -138,7 +155,11 @@
     const { body_md: _b, facts: _f, ...rest } = item as Item;
     return rest;
   };
-  const titleOf = (c: ItemLite) => c.title || (c.kind === 'day' && c.local_date ? `${c.local_date} 하루 메모` : `(제목 없는 ${KIND_LABEL[c.kind]})`);
+  const titleOf = (c: ItemLite) =>
+    c.title ||
+    (c.kind === 'day' && c.local_date
+      ? tr('{date} 하루 메모', { date: c.local_date })
+      : tr('(제목 없는 {kind})', { kind: isKorean ? KIND_LABEL[c.kind] : KIND_LABEL[c.kind].toLowerCase() }));
 
   /** Date or time span of a card, in the owner's zone. */
   function whenText(c: ItemLite): string {
@@ -224,7 +245,7 @@
       return true;
     } catch (e) {
       data = before;
-      toastError(e, `‘${titleOf(card)}’ 카드를 옮기지 못해 원래 자리로 되돌렸습니다.`);
+      toastError(e, tr('‘{title}’ 카드를 옮기지 못해 원래 자리로 되돌렸습니다.', { title: titleOf(card) }));
       // Some of the numbering may have been written; show what the server really has.
       reloadTick += 1;
       return false;
@@ -243,19 +264,19 @@
     busy += 1;
     try {
       await api.patchItem(card.id, { work_state: null });
-      announce = `‘${titleOf(card)}’ 을 보드에서 내렸습니다.`;
-      toast(`‘${titleOf(card)}’ 을 보드에서 내렸습니다. 항목은 그대로 있습니다.`, 'info', 5000, {
-        label: '되돌리기',
+      announce = tr('‘{title}’ 을 보드에서 내렸습니다.', { title: titleOf(card) });
+      toast(tr('‘{title}’ 을 보드에서 내렸습니다. 항목은 그대로 있습니다.', { title: titleOf(card) }), 'info', 5000, {
+        label: tr('되돌리기'),
         run: () => {
           api.patchItem(card.id, { work_state: from }).then(
             () => (reloadTick += 1),
-            (e) => toastError(e, '되돌리지 못했습니다.'),
+            (e) => toastError(e, tr('되돌리지 못했습니다.')),
           );
         },
       });
     } catch (e) {
       data = before;
-      toastError(e, '보드에서 내리지 못했습니다.');
+      toastError(e, tr('보드에서 내리지 못했습니다.'));
     } finally {
       busy -= 1;
     }
@@ -269,7 +290,7 @@
   /** Keyboard and menu: to the top of another column. */
   function moveToColumn(card: ItemLite, to: WorkState): void {
     if (collapsed.includes(to)) setCollapsed(to, false);
-    announce = `‘${titleOf(card)}’ 을 ${MOVE_TO[to]} 옮겼습니다.`;
+    announce = MOVED_TO[to](titleOf(card));
     void move(card, to, 0);
     void focusCard(card.id);
   }
@@ -281,7 +302,7 @@
     const i = vis.findIndex((c) => c.id === card.id);
     const j = i + step;
     if (i < 0 || j < 0 || j >= vis.length) return;
-    announce = `‘${titleOf(card)}’ 을 ${WORK_STATE_LABEL[st]} 열의 ${j + 1}번째로 옮겼습니다.`;
+    announce = tr('‘{title}’ 을 {state} 열의 {n}번째로 옮겼습니다.', { title: titleOf(card), state: WORK_STATE_LABEL[st], n: j + 1 });
     void move(card, st, fullIndex(st, j, card.id));
     void focusCard(card.id);
   }
@@ -496,9 +517,9 @@
       data.counts[st] += 1;
       if (created.project && !data.projects.includes(created.project)) data.projects.push(created.project);
       addTitle = '';
-      announce = `‘${title}’ 을 ${WORK_STATE_LABEL[st]} 열에 추가했습니다.`;
+      announce = tr('‘{title}’ 을 {state} 열에 추가했습니다.', { title, state: WORK_STATE_LABEL[st] });
     } catch (e) {
-      toastError(e, '할 일을 추가하지 못했습니다.');
+      toastError(e, tr('할 일을 추가하지 못했습니다.'));
     } finally {
       addBusy = false;
     }
@@ -528,59 +549,68 @@
 
 <div class="view">
   <div class="view-head">
-    <h1 class="view-title">보드</h1>
+    <h1 class="view-title">{tr('보드')}</h1>
     <label class="inline">
-      <span class="label">프로젝트</span>
+      <span class="label">{tr('프로젝트')}</span>
       <select class="select" value={project} onchange={(e) => setProject(e.currentTarget.value)}>
-        <option value="">전체</option>
+        <option value="">{tr('전체')}</option>
         {#each projectOptions as p (p)}<option value={p}>{p}</option>{/each}
       </select>
     </label>
-    <div class="seg" role="group" aria-label="종류">
+    <div class="seg" role="group" aria-label={tr('종류')}>
       {#each KINDS as k (k.value)}
         <button aria-pressed={kind === k.value} onclick={() => (kind = k.value)}>{k.label}</button>
       {/each}
     </div>
     <label class="find">
       <Icon name="search" size={13} />
-      <input bind:value={text} placeholder="카드 찾기 (제목, 태그)" aria-label="카드 찾기" autocomplete="off" spellcheck="false" />
+      <input bind:value={text} placeholder={tr('카드 찾기 (제목, 태그)')} aria-label={tr('카드 찾기')} autocomplete="off" spellcheck="false" />
       {#if text}
-        <button class="btn ghost icon small" onclick={() => (text = '')} aria-label="찾는 글자 지우기"><Icon name="close" size={12} /></button>
+        <button class="btn ghost icon small" onclick={() => (text = '')} aria-label={tr('찾는 글자 지우기')}><Icon name="close" size={12} /></button>
       {/if}
     </label>
     <span class="spacer"></span>
-    <span class="label" id="done-range">완료·취소</span>
+    <span class="label" id="done-range">{tr('완료·취소')}</span>
     <div class="seg" role="group" aria-labelledby="done-range">
-      <button aria-pressed={!allDone} onclick={() => setAllDone(false)} title={`최근 ${DONE_DAYS}일 안에 끝나거나 취소된 것만`}>최근 {DONE_DAYS}일</button>
-      <button aria-pressed={allDone} onclick={() => setAllDone(true)}>전체</button>
+      <button aria-pressed={!allDone} onclick={() => setAllDone(false)} title={tr('최근 {n}일 안에 끝나거나 취소된 것만', { n: DONE_DAYS })}>{tr('최근 {n}일', { n: DONE_DAYS })}</button>
+      <button aria-pressed={allDone} onclick={() => setAllDone(true)}>{tr('전체')}</button>
     </div>
   </div>
 
   <p class="sr-only" aria-live="polite">{announce}</p>
 
   {#if error && !data}
-    <StateBox kind="error" title="보드를 불러오지 못했습니다" {error} onretry={() => (reloadTick += 1)} />
+    <StateBox kind="error" title={tr('보드를 불러오지 못했습니다')} {error} onretry={() => (reloadTick += 1)} />
   {:else if !data}
-    <StateBox kind="loading" title="보드 불러오는 중…" />
+    <StateBox kind="loading" title={tr('보드 불러오는 중…')} />
   {:else}
     {#if total === 0 && !filtered}
       <div class="state intro">
-        <strong>아직 보드에 올린 것이 없습니다</strong>
-        <span>진행 상태(대기 · 진행 중 · 완료 · 취소)를 붙인 일지 칸, 문서, 할 일이 여기에 열별로 모입니다. 진행 상태는 태그와 따로 저장됩니다.</span>
-        <ul>
-          <li><a href="/journal">일지</a> 칸에 마우스를 올리거나 펼쳐서 <b>보드에 올리기</b>를 누릅니다. <a href="/search">검색</a> 결과에서도 됩니다.</li>
-          <li><a href="/pages">문서</a> 제목 아래나 속성 창에서 <b>진행 상태</b>를 고릅니다.</li>
-          <li>아래 열의 <b>+</b> 로 할 일을 바로 적습니다.</li>
-        </ul>
+        <strong>{tr('아직 보드에 올린 것이 없습니다')}</strong>
+        <span>{tr('진행 상태(대기 · 진행 중 · 완료 · 취소)를 붙인 일지 칸, 문서, 할 일이 여기에 열별로 모입니다. 진행 상태는 태그와 따로 저장됩니다.')}</span>
+        <!-- Sentences with links inside them: written out per language instead of going through tr(). -->
+        {#if isKorean}
+          <ul>
+            <li><a href="/journal">일지</a> 칸에 마우스를 올리거나 펼쳐서 <b>보드에 올리기</b>를 누릅니다. <a href="/search">검색</a> 결과에서도 됩니다.</li>
+            <li><a href="/pages">문서</a> 제목 아래나 속성 창에서 <b>진행 상태</b>를 고릅니다.</li>
+            <li>아래 열의 <b>+</b> 로 할 일을 바로 적습니다.</li>
+          </ul>
+        {:else}
+          <ul>
+            <li>Hover over or expand a <a href="/journal">journal</a> entry and press <b>Add to board</b>. This also works from <a href="/search">search</a> results.</li>
+            <li>Choose a <b>progress state</b> below a <a href="/pages">document</a>'s title or in its properties.</li>
+            <li>Use <b>+</b> on a column below to write a task right away.</li>
+          </ul>
+        {/if}
       </div>
     {:else if shownTotal === 0 && filtered}
       <div class="state intro">
-        <strong>조건에 맞는 카드가 없습니다</strong>
-        <button class="btn small" onclick={clearFilters}>필터 지우기</button>
+        <strong>{tr('조건에 맞는 카드가 없습니다')}</strong>
+        <button class="btn small" onclick={clearFilters}>{tr('필터 지우기')}</button>
       </div>
     {/if}
     {#if error}
-      <p class="stale" role="alert">새로 불러오지 못해 조금 전 내용을 보여줍니다. <button class="btn small" onclick={() => (reloadTick += 1)}>다시 시도</button></p>
+      <p class="stale" role="alert">{tr('새로 불러오지 못해 조금 전 내용을 보여줍니다.')} <button class="btn small" onclick={() => (reloadTick += 1)}>{tr('다시 시도')}</button></p>
     {/if}
 
     <div class="board" class:dragging={drag?.active} class:dim={loading && filtered} bind:this={boardEl}>
@@ -588,8 +618,8 @@
         {@const cards = shown[st]}
         {@const hidden = data.counts[st] - data.columns[st].length}
         {#if collapsed.includes(st)}
-          <section class="col collapsed" class:over={marker?.state === st} data-col={st} aria-label={`${WORK_STATE_LABEL[st]} ${data.counts[st]}개 (접힘)`}>
-            <button class="expand" onclick={() => setCollapsed(st, false)} title={`${WORK_STATE_LABEL[st]} 열 펼치기`} aria-label={`${WORK_STATE_LABEL[st]} 열 펼치기 (${data.counts[st]}개)`} aria-expanded="false">
+          <section class="col collapsed" class:over={marker?.state === st} data-col={st} aria-label={tr('{state} {n}개 (접힘)', { state: WORK_STATE_LABEL[st], n: data.counts[st] })}>
+            <button class="expand" onclick={() => setCollapsed(st, false)} title={tr('{state} 열 펼치기', { state: WORK_STATE_LABEL[st] })} aria-label={tr('{state} 열 펼치기 ({n}개)', { state: WORK_STATE_LABEL[st], n: data.counts[st] })} aria-expanded="false">
               <Icon name="right" size={11} />
               <span class={`wstate s-${st}`}>{WORK_STATE_LABEL[st]}</span>
               <span class="count">{data.counts[st]}</span>
@@ -599,14 +629,14 @@
           <section class="col" class:over={marker?.state === st} data-col={st} aria-labelledby={`col-${st}`}>
             <header class="col-head">
               <h2 id={`col-${st}`}><span class={`wstate s-${st}`}>{WORK_STATE_LABEL[st]}</span></h2>
-              <span class="count" title={cards.length !== data.counts[st] ? `보이는 카드 ${cards.length}개 · 전체 ${data.counts[st]}개` : undefined}>
+              <span class="count" title={cards.length !== data.counts[st] ? tr('보이는 카드 {shown}개 · 전체 {total}개', { shown: cards.length, total: data.counts[st] }) : undefined}>
                 {cards.length}{#if cards.length !== data.counts[st]}<span class="faint"> / {data.counts[st]}</span>{/if}
               </span>
               <span class="spacer"></span>
-              <button class="btn ghost icon small" onclick={() => startAdd(st)} aria-label={`${WORK_STATE_LABEL[st]} 열에 할 일 추가`} title="할 일 추가">
+              <button class="btn ghost icon small" onclick={() => startAdd(st)} aria-label={tr('{state} 열에 할 일 추가', { state: WORK_STATE_LABEL[st] })} title={tr('할 일 추가')}>
                 <Icon name="plus" size={13} />
               </button>
-              <button class="btn ghost icon small" onclick={() => setCollapsed(st, true)} aria-label={`${WORK_STATE_LABEL[st]} 열 접기`} title="열 접기" aria-expanded="true">
+              <button class="btn ghost icon small" onclick={() => setCollapsed(st, true)} aria-label={tr('{state} 열 접기', { state: WORK_STATE_LABEL[st] })} title={tr('열 접기')} aria-expanded="true">
                 <Icon name="left" size={11} />
               </button>
             </header>
@@ -617,16 +647,16 @@
                   class="input"
                   bind:value={addTitle}
                   onkeydown={(e) => onAddKeydown(e, st)}
-                  placeholder="할 일 제목 · Enter 로 추가"
-                  aria-label={`${WORK_STATE_LABEL[st]} 열에 추가할 할 일 제목`}
+                  placeholder={tr('할 일 제목 · Enter 로 추가')}
+                  aria-label={tr('{state} 열에 추가할 할 일 제목', { state: WORK_STATE_LABEL[st] })}
                   disabled={addBusy}
                   use:focusNow
                 />
                 <div class="row">
-                  <span class="faint hint">{project ? `프로젝트 ${project} · ` : ''}Esc 닫기</span>
+                  <span class="faint hint">{project ? tr('프로젝트 {project} · Esc 닫기', { project }) : tr('Esc 닫기')}</span>
                   <span class="spacer"></span>
-                  <button class="btn small" onclick={() => (adding = null)}>닫기</button>
-                  <button class="btn small primary" onclick={() => submitAdd(st)} disabled={addBusy || !addTitle.trim()}>추가</button>
+                  <button class="btn small" onclick={() => (adding = null)}>{tr('닫기')}</button>
+                  <button class="btn small primary" onclick={() => submitAdd(st)} disabled={addBusy || !addTitle.trim()}>{tr('추가')}</button>
                 </div>
               </div>
             {/if}
@@ -661,15 +691,15 @@
                       class="btn ghost icon small menu-btn"
                       aria-haspopup="menu"
                       aria-expanded={menu?.card.id === c.id}
-                      aria-label={`‘${titleOf(c)}’ 옮기기 메뉴`}
-                      title="옮기기"
+                      aria-label={tr('‘{title}’ 옮기기 메뉴', { title: titleOf(c) })}
+                      title={tr('옮기기')}
                       onclick={(e) => toggleMenu(e, c)}
                     >
                       <Icon name="more" size={14} />
                     </button>
                   </div>
                   {#if c.kind === 'task'}
-                    <button class="title" onclick={() => open(c)} title="속성 열기">{titleOf(c)}</button>
+                    <button class="title" onclick={() => open(c)} title={tr('속성 열기')}>{titleOf(c)}</button>
                   {:else}
                     <a class="title" href={itemHref(c)} draggable="false">{titleOf(c)}</a>
                   {/if}
@@ -685,11 +715,11 @@
                 <li class="drop-line" aria-hidden="true"></li>
               {/if}
               {#if cards.length === 0 && !(marker?.state === st)}
-                <li class="none faint">{text.trim() && data.columns[st].length > 0 ? '찾는 글자에 맞는 카드 없음' : '카드 없음'}</li>
+                <li class="none faint">{text.trim() && data.columns[st].length > 0 ? tr('찾는 글자에 맞는 카드 없음') : tr('카드 없음')}</li>
               {/if}
               {#if hidden > 0 && (st === 'done' || st === 'cancelled') && !allDone}
                 <li class="older">
-                  <button class="btn ghost small" onclick={() => setAllDone(true)}>{DONE_DAYS}일보다 오래된 {hidden}개 더 보기</button>
+                  <button class="btn ghost small" onclick={() => setAllDone(true)}>{tr('{days}일보다 오래된 {n}개 더 보기', { days: DONE_DAYS, n: hidden })}</button>
                 </li>
               {/if}
             </ul>
@@ -698,7 +728,11 @@
       {/each}
     </div>
     <p class="keys faint">
-      카드를 끌어 열과 순서를 바꿉니다 · 키보드: 카드에서 <kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd> 열 이동, <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd> 순서, <kbd>Enter</kbd> 열기
+      {#if isKorean}
+        카드를 끌어 열과 순서를 바꿉니다 · 키보드: 카드에서 <kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd> 열 이동, <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd> 순서, <kbd>Enter</kbd> 열기
+      {:else}
+        Drag a card to change its column and order · Keyboard, on a card: <kbd>Shift</kbd> <kbd>←</kbd> <kbd>→</kbd> change column, <kbd>Shift</kbd> <kbd>↑</kbd> <kbd>↓</kbd> reorder, <kbd>Enter</kbd> open
+      {/if}
     </p>
   {/if}
 </div>
@@ -715,20 +749,20 @@
   {@const vis = c.work_state ? shown[c.work_state] : []}
   {@const at = vis.findIndex((x) => x.id === c.id)}
   <!-- svelte-ignore a11y_interactive_supports_focus -->
-  <div class="card-menu" role="menu" aria-label={`‘${titleOf(c)}’ 옮기기`} style={`left:${menu.x}px;top:${menu.y}px`} bind:this={menuEl} onkeydown={onMenuKeydown}>
+  <div class="card-menu" role="menu" aria-label={tr('‘{title}’ 옮기기', { title: titleOf(c) })} style={`left:${menu.x}px;top:${menu.y}px`} bind:this={menuEl} onkeydown={onMenuKeydown}>
     {#each WORK_STATES.filter((s) => s !== c.work_state) as st (st)}
       <button role="menuitem" onclick={() => run((x) => moveToColumn(x, st))}>
-        <span class={`wstate s-${st}`}>{MOVE_TO[st]} 옮기기</span>
+        <span class={`wstate s-${st}`}>{MOVE_TO[st]}</span>
       </button>
     {/each}
     <hr />
-    <button role="menuitem" disabled={at <= 0} onclick={() => run((x) => moveBy(x, -1))}><Icon name="up" size={12} />위로</button>
-    <button role="menuitem" disabled={at < 0 || at >= vis.length - 1} onclick={() => run((x) => moveBy(x, 1))}><Icon name="down" size={12} />아래로</button>
+    <button role="menuitem" disabled={at <= 0} onclick={() => run((x) => moveBy(x, -1))}><Icon name="up" size={12} />{tr('위로')}</button>
+    <button role="menuitem" disabled={at < 0 || at >= vis.length - 1} onclick={() => run((x) => moveBy(x, 1))}><Icon name="down" size={12} />{tr('아래로')}</button>
     <hr />
-    <button role="menuitem" onclick={() => run((x) => (propsId = x.id))}><Icon name="props" size={12} />속성</button>
+    <button role="menuitem" onclick={() => run((x) => (propsId = x.id))}><Icon name="props" size={12} />{tr('속성')}</button>
     {#if c.kind !== 'task'}
-      <button role="menuitem" onclick={() => run((x) => void takeOff(x))} title="진행 상태만 지웁니다. 항목은 그대로 남습니다.">
-        <Icon name="close" size={12} />보드에서 내리기
+      <button role="menuitem" onclick={() => run((x) => void takeOff(x))} title={tr('진행 상태만 지웁니다. 항목은 그대로 남습니다.')}>
+        <Icon name="close" size={12} />{tr('보드에서 내리기')}
       </button>
     {/if}
   </div>

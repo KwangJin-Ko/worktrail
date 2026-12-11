@@ -4,22 +4,25 @@
   import { api } from '../lib/api';
   import { navigate, router, type RouteName } from '../lib/router.svelte';
   import { palette, session, setTheme, theme, type ThemeChoice } from '../lib/stores.svelte';
+  import { isKorean, lang, setLang, tr } from '../lib/i18n';
   import Icon, { type IconName } from './Icon.svelte';
 
+  // The section names are plural in English ("Projects", "Documents") while the same Korean word is
+  // also a singular field or kind label elsewhere, so these three are chosen here.
   const items: { name: RouteName; href: string; label: string; icon: IconName }[] = [
-    { name: 'journal', href: '/journal', label: '일지', icon: 'journal' },
-    { name: 'projects', href: '/projects', label: '프로젝트', icon: 'folder' },
-    { name: 'pages', href: '/pages', label: '문서', icon: 'pages' },
-    { name: 'board', href: '/board', label: '보드', icon: 'board' },
-    { name: 'timetable', href: '/timetable', label: '타임테이블', icon: 'timetable' },
-    { name: 'gantt', href: '/gantt', label: '간트', icon: 'gantt' },
-    { name: 'search', href: '/search', label: '검색', icon: 'search' },
+    { name: 'journal', href: '/journal', label: isKorean ? '일지' : 'Journal', icon: 'journal' },
+    { name: 'projects', href: '/projects', label: isKorean ? '프로젝트' : 'Projects', icon: 'folder' },
+    { name: 'pages', href: '/pages', label: isKorean ? '문서' : 'Documents', icon: 'pages' },
+    { name: 'board', href: '/board', label: tr('보드'), icon: 'board' },
+    { name: 'timetable', href: '/timetable', label: tr('타임테이블'), icon: 'timetable' },
+    { name: 'gantt', href: '/gantt', label: tr('간트'), icon: 'gantt' },
+    { name: 'search', href: '/search', label: tr('검색'), icon: 'search' },
   ];
 
   const THEMES: { value: ThemeChoice; label: string; icon: IconName }[] = [
-    { value: 'system', label: '시스템 설정 따름', icon: 'system' },
-    { value: 'light', label: '밝게', icon: 'sun' },
-    { value: 'dark', label: '어둡게', icon: 'moon' },
+    { value: 'system', label: tr('시스템 설정 따름'), icon: 'system' },
+    { value: 'light', label: tr('밝게'), icon: 'sun' },
+    { value: 'dark', label: tr('어둡게'), icon: 'moon' },
   ];
 
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
@@ -36,14 +39,14 @@
   }
 </script>
 
-<nav class="rail" aria-label="주 메뉴">
-  <a class="brand" href="/journal" aria-label={`${APP_NAME} 일지로`}>
+<nav class="rail" aria-label={tr('주 메뉴')}>
+  <a class="brand" href="/journal" aria-label={tr('{app} 일지로', { app: APP_NAME })}>
     <span class="word">{APP_NAME}</span>
   </a>
 
-  <button class="find" onclick={() => (palette.open = true)} title="어디서나 검색">
+  <button class="find" onclick={() => (palette.open = true)} title={tr('어디서나 검색')}>
     <Icon name="search" size={14} />
-    <span class="txt">빠른 검색</span>
+    <span class="txt">{tr('빠른 검색')}</span>
     <span class="keys"><kbd>{isMac ? '⌘' : 'Ctrl'}</kbd><kbd>K</kbd></span>
   </button>
 
@@ -60,17 +63,22 @@
 
   <span class="spacer"></span>
 
-  <div class="themes" role="group" aria-label="화면 테마">
-    {#each THEMES as t (t.value)}
-      <button aria-pressed={theme.choice === t.value} onclick={() => setTheme(t.value)} title={`테마: ${t.label}`} aria-label={`테마: ${t.label}`}>
-        <Icon name={t.icon} size={14} />
+  <div class="themes" role="group" aria-label={tr('화면 테마')}>
+    {#each THEMES as th (th.value)}
+      <button aria-pressed={theme.choice === th.value} onclick={() => setTheme(th.value)} title={tr('테마: {name}', { name: th.label })} aria-label={tr('테마: {name}', { name: th.label })}>
+        <Icon name={th.icon} size={14} />
       </button>
     {/each}
   </div>
 
+  <div class="themes langs" role="group" aria-label={tr('언어')}>
+    <button aria-pressed={lang === 'ko'} onclick={() => setLang('ko')} title="한국어" lang="ko">한</button>
+    <button aria-pressed={lang === 'en'} onclick={() => setLang('en')} title="English" lang="en">EN</button>
+  </div>
+
   <div class="user">
-    <span class="txt name" title={session.me ? `시간대 ${session.me.tz}` : ''}>{session.me?.username ?? ''}</span>
-    <button class="btn ghost icon small" onclick={logout} title="로그아웃" aria-label="로그아웃"><Icon name="logout" size={14} /></button>
+    <span class="txt name" title={session.me ? tr('시간대 {tz}', { tz: session.me.tz }) : ''}>{session.me?.username ?? ''}</span>
+    <button class="btn ghost icon small" onclick={logout} title={tr('로그아웃')} aria-label={tr('로그아웃')}><Icon name="logout" size={14} /></button>
   </div>
 </nav>
 
@@ -178,6 +186,15 @@
   .themes button:first-child {
     border-left: 0;
   }
+  .langs {
+    margin-top: 6px;
+  }
+  .langs button {
+    font: inherit;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+  }
   .themes button:hover {
     color: var(--text);
   }
@@ -211,7 +228,7 @@
       display: none;
     }
     .brand::before {
-      content: "k";
+      content: "w";
       font-size: 18px;
       font-weight: 800;
     }

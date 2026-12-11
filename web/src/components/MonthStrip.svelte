@@ -1,7 +1,8 @@
 <script lang="ts">
   // Compact month strip for the journal: one cell per day, a bar for recorded activity.
   import type { JournalDaySummary } from '../lib/types';
-  import { addMonths, fmtMinutes, monthRange, parseDateStr, weekdayLabel, weekdayOf } from '../lib/time';
+  import { addMonths, fmtMinutes, fmtYearMonth, monthRange, parseDateStr, weekdayLabel, weekdayOf } from '../lib/time';
+  import { isKorean, tr } from '../lib/i18n';
   import Icon from './Icon.svelte';
 
   let {
@@ -34,21 +35,21 @@
   }
   const label = $derived.by(() => {
     const p = parseDateStr(date)!;
-    return `${p.y}년 ${p.m}월`;
+    return fmtYearMonth(p.y, p.m);
   });
   const totalMinutes = $derived(days.reduce((s, d) => s + d.active_minutes, 0));
 </script>
 
-<nav class="strip" aria-label="월 이동">
+<nav class="strip" aria-label={tr('월 이동')}>
   <div class="head">
-    <button class="btn ghost icon small" onclick={() => onmonth(addMonths(date, -1))} aria-label="이전 달">
+    <button class="btn ghost icon small" onclick={() => onmonth(addMonths(date, -1))} aria-label={tr('이전 달')}>
       <Icon name="left" size={12} />
     </button>
     <span class="label">{label}</span>
-    <button class="btn ghost icon small" onclick={() => onmonth(addMonths(date, 1))} aria-label="다음 달">
+    <button class="btn ghost icon small" onclick={() => onmonth(addMonths(date, 1))} aria-label={tr('다음 달')}>
       <Icon name="right" size={12} />
     </button>
-    <span class="faint sum">{loading ? '…' : `기록 ${days.length}일 · ${fmtMinutes(totalMinutes)}`}</span>
+    <span class="faint sum">{loading ? '…' : tr('기록 {n}일 · {time}', { n: days.length, time: fmtMinutes(totalMinutes) })}</span>
   </div>
   <ol>
     {#each month.days as d (d)}
@@ -63,9 +64,9 @@
           class:sun={wd === 0}
           class:sat={wd === 6}
           aria-current={d === date ? 'date' : undefined}
-          title={info ? `${d} · 일지 ${info.entry_count}칸 · ${fmtMinutes(info.active_minutes)}` : d}
+          title={info ? tr('{date} · 일지 {n}칸 · {time}', { date: d, n: info.entry_count, time: fmtMinutes(info.active_minutes) }) : d}
         >
-          <span class="wd">{weekdayLabel(d)}</span>
+          <span class="wd">{isKorean ? weekdayLabel(d) : weekdayLabel(d).slice(0, 2)}</span>
           <span class="num">{Number(d.slice(8))}</span>
           <span class="bar" aria-hidden="true">
             {#if info}

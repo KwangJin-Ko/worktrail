@@ -1,5 +1,6 @@
 <script lang="ts">
   import { APP_NAME } from './lib/brand';
+  import { tr } from './lib/i18n';
   import { onMount, type Component } from 'svelte';
   import { setUnauthorizedHandler } from './lib/api';
   import { loginTarget, navigate, router, startRouter, type RouteName } from './lib/router.svelte';
@@ -89,7 +90,7 @@
 <svelte:window {onkeydown} />
 
 {#if session.status === 'loading'}
-  <StateBox kind="loading" title={`${APP_NAME} 여는 중…`} />
+  <StateBox kind="loading" title={tr('{app} 여는 중…', { app: APP_NAME })} />
 {:else if session.status === 'anon' || route.name === 'login'}
   <Login />
 {:else}
@@ -99,9 +100,9 @@
       {#if route.name === 'journal'}
         <Journal />
       {:else if route.name === 'notfound'}
-        <StateBox kind="empty" title="없는 주소입니다">
+        <StateBox kind="empty" title={tr('없는 주소입니다')}>
           <span class="mono">{route.path}</span>
-          <a class="btn" href="/journal">일지로 가기</a>
+          <a class="btn" href="/journal">{tr('일지로 가기')}</a>
         </StateBox>
       {:else if loaded[route.name]}
         {@const View = loaded[route.name]}
@@ -113,9 +114,9 @@
           <View />
         {/if}
       {:else if chunkError}
-        <StateBox kind="error" title="화면을 불러오지 못했습니다" error={chunkError} onretry={() => loadView(route.name)} />
+        <StateBox kind="error" title={tr('화면을 불러오지 못했습니다')} error={chunkError} onretry={() => loadView(route.name)} />
       {:else}
-        <StateBox kind="loading" title="화면 불러오는 중…" />
+        <StateBox kind="loading" title={tr('화면 불러오는 중…')} />
       {/if}
     </main>
   </div>

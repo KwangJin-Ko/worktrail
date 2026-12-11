@@ -1,9 +1,13 @@
 // The two pop-up lists of the editor: "/" offers the block formats, "[[" offers documents and their
 // headings. One ProseMirror plugin; the list is plain DOM under <body>.
+import { isKorean, tr } from '../i18n';
 import type { Node as ProseNode } from '@milkdown/kit/prose/model';
 import { Plugin, PluginKey, type EditorState } from '@milkdown/kit/prose/state';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import { findEmoji } from './emoji';
+
+// One document, as opposed to the "문서" section ("Documents").
+const ONE_DOC = isKorean ? '문서' : 'Document';
 
 export interface SlashItem {
   id: string;
@@ -14,19 +18,19 @@ export interface SlashItem {
   words: string;
 }
 export const SLASH_ITEMS: SlashItem[] = [
-  { id: 'h1', label: '제목 1', hint: '#', words: 'h1 heading title 제목 큰' },
-  { id: 'h2', label: '제목 2', hint: '##', words: 'h2 heading 제목 중간' },
-  { id: 'h3', label: '제목 3', hint: '###', words: 'h3 heading 제목 작은' },
-  { id: 'bullet', label: '글머리 목록', hint: '-', words: 'ul list bullet 목록 리스트' },
-  { id: 'ordered', label: '번호 목록', hint: '1.', words: 'ol list number ordered 목록 번호 리스트' },
-  { id: 'task', label: '할 일 (체크박스)', hint: '[ ]', words: 'todo task check 할일 체크' },
-  { id: 'quote', label: '인용', hint: '>', words: 'quote blockquote 인용' },
-  { id: 'code', label: '코드 블록', hint: '```', words: 'code 코드' },
-  { id: 'table', label: '표', hint: '| |', words: 'table 표 테이블' },
-  { id: 'hr', label: '구분선', hint: '---', words: 'hr line divider 구분선 줄' },
-  { id: 'file', label: '파일 올리기 (이미지·영상·문서)', hint: '끌어 놓기', words: 'file upload image video 파일 올리기 이미지 사진 영상 첨부 문서' },
-  { id: 'icon', label: '내 아이콘 등록 (로고 등, :이름 으로 넣기)', hint: '이미지', words: 'icon logo emoji 아이콘 로고 등록 내' },
-  { id: 'link', label: '문서 링크 (문서 또는 그 안의 제목 줄)', hint: '[[', words: 'link wiki 링크 문서 연결 heading' },
+  { id: 'h1', label: tr('제목 1'), hint: '#', words: 'h1 heading title 제목 큰' },
+  { id: 'h2', label: tr('제목 2'), hint: '##', words: 'h2 heading 제목 중간' },
+  { id: 'h3', label: tr('제목 3'), hint: '###', words: 'h3 heading 제목 작은' },
+  { id: 'bullet', label: tr('글머리 목록'), hint: '-', words: 'ul list bullet 목록 리스트' },
+  { id: 'ordered', label: tr('번호 목록'), hint: '1.', words: 'ol list number ordered 목록 번호 리스트' },
+  { id: 'task', label: tr('할 일 (체크박스)'), hint: '[ ]', words: 'todo task check 할일 체크' },
+  { id: 'quote', label: tr('인용'), hint: '>', words: 'quote blockquote 인용' },
+  { id: 'code', label: tr('코드 블록'), hint: '```', words: 'code 코드' },
+  { id: 'table', label: tr('표'), hint: '| |', words: 'table 표 테이블' },
+  { id: 'hr', label: tr('구분선'), hint: '---', words: 'hr line divider 구분선 줄' },
+  { id: 'file', label: tr('파일 올리기 (이미지·영상·문서)'), hint: tr('끌어 놓기'), words: 'file upload image video 파일 올리기 이미지 사진 영상 첨부 문서' },
+  { id: 'icon', label: tr('내 아이콘 등록 (로고 등, :이름 으로 넣기)'), hint: tr('이미지'), words: 'icon logo emoji 아이콘 로고 등록 내' },
+  { id: 'link', label: tr('문서 링크 (문서 또는 그 안의 제목 줄)'), hint: '[[', words: 'link wiki 링크 문서 연결 heading' },
 ];
 
 export function filterSlash(query: string): SlashItem[] {
@@ -163,7 +167,7 @@ export function createSuggest(options: SuggestOptions): { plugin: Plugin; onKey(
         .map((i) => ({
           img: i.url,
           label: i.name,
-          hint: '내 아이콘',
+          hint: tr('내 아이콘'),
           pick: () => {
             close();
             options.insertIcon?.(view, t.from, t.to, i);
@@ -204,11 +208,11 @@ export function createSuggest(options: SuggestOptions): { plugin: Plugin; onKey(
           ).then(() => viewRef && refresh(viewRef));
         }
       }
-      if (!list) return { rows: [], note: source ? '제목 불러오는 중…' : '이 문서의 제목만 고를 수 있습니다: [[#' };
+      if (!list) return { rows: [], note: source ? tr('제목 불러오는 중…') : tr('이 문서의 제목만 고를 수 있습니다: [[#') };
       const hits = match(list, q);
       return {
-        note: hits.length ? '' : list.length ? '맞는 제목이 없습니다' : title ? `‘${title}’ 문서에 제목 줄이 없습니다` : '이 문서에 제목 줄이 없습니다',
-        rows: hits.slice(0, MAX_ROWS).map((h) => ({ label: h, hint: title ? title : '이 문서', pick: link(`${title}#${h}`) })),
+        note: hits.length ? '' : list.length ? tr('맞는 제목이 없습니다') : title ? tr('‘{title}’ 문서에 제목 줄이 없습니다', { title }) : tr('이 문서에 제목 줄이 없습니다'),
+        rows: hits.slice(0, MAX_ROWS).map((h) => ({ label: h, hint: title ? title : tr('이 문서'), pick: link(`${title}#${h}`) })),
       };
     }
     if (source && !titlesAsked) {
@@ -223,22 +227,22 @@ export function createSuggest(options: SuggestOptions): { plugin: Plugin; onKey(
       ).then(() => viewRef && refresh(viewRef));
     }
     const out: Row[] = [];
-    if (ownHeadings(view.state.doc).length > 0 && '이 문서의 제목'.includes(t.query.trim())) {
+    if (ownHeadings(view.state.doc).length > 0 && tr('이 문서의 제목').toLowerCase().includes(t.query.trim().toLowerCase())) {
       const dive = () => setText(view, t, '[[#');
-      out.push({ label: '이 문서의 제목으로 이동…', hint: '#', pick: dive, dive });
+      out.push({ label: tr('이 문서의 제목으로 이동…'), hint: '#', pick: dive, dive });
     }
     for (const title of match(titles ?? [], t.query).slice(0, 6)) {
-      out.push({ label: title, hint: '문서', pick: link(title), dive: () => setText(view, t, `[[${title}#`) });
+      out.push({ label: title, hint: ONE_DOC, pick: link(title), dive: () => setText(view, t, `[[${title}#`) });
     }
     // Claude Code records, by number or by a word of the title.
     const k = t.query.normalize('NFC').toLowerCase().trim();
     for (const r of records.filter((r) => !k || r.code.toLowerCase().includes(k) || r.title.toLowerCase().includes(k)).slice(0, k ? 6 : 3)) {
       const text = `${r.code} ${r.title.replace(/[[\]|\n]/g, ' ').trim()}`.trim();
-      out.push({ label: text, hint: '기록', pick: link(`${r.code}|${text}`) });
+      out.push({ label: text, hint: isKorean ? '기록' : 'Record', pick: link(`${r.code}|${text}`) });
     }
     const typed = t.query.trim();
-    if (typed && !(titles ?? []).includes(typed) && !records.some((r) => r.code.toLowerCase() === k)) out.push({ label: `‘${typed}’ 새 링크`, hint: '없는 문서', pick: link(typed) });
-    return { rows: out, note: out.length ? '' : source && titles === null ? '문서 목록 불러오는 중…' : '문서 제목을 입력하세요' };
+    if (typed && !(titles ?? []).includes(typed) && !records.some((r) => r.code.toLowerCase() === k)) out.push({ label: tr('‘{title}’ 새 링크', { title: typed }), hint: tr('없는 문서'), pick: link(typed) });
+    return { rows: out, note: out.length ? '' : source && titles === null ? tr('문서 목록 불러오는 중…') : tr('문서 제목을 입력하세요') };
   }
 
   function refresh(view: EditorView): void {
@@ -291,7 +295,7 @@ export function createSuggest(options: SuggestOptions): { plugin: Plugin; onKey(
     });
     const foot = document.createElement('div');
     foot.className = 'ws-suggest-foot';
-    foot.textContent = built.note || (t.mode === 'emoji' ? '↑↓ 고르기 · Enter 넣기' : t.mode === 'link' ? (rows.some((r) => r.dive) ? 'Enter 넣기 · Tab 제목 줄 고르기 · Esc 닫기' : 'Enter 넣기 · Esc 닫기') : '↑↓ 고르기 · Enter 넣기 · Esc 닫기');
+    foot.textContent = built.note || (t.mode === 'emoji' ? tr('↑↓ 고르기 · Enter 넣기') : t.mode === 'link' ? (rows.some((r) => r.dive) ? tr('Enter 넣기 · Tab 제목 줄 고르기 · Esc 닫기') : tr('Enter 넣기 · Esc 닫기')) : tr('↑↓ 고르기 · Enter 넣기 · Esc 닫기'));
     box.append(foot);
     box.querySelector('.on')?.scrollIntoView?.({ block: 'nearest' });
 

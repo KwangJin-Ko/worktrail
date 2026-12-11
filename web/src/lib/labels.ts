@@ -1,39 +1,41 @@
 // Korean labels for wire enums, in one place.
+import { isKorean, tr } from './i18n';
 import type { Item, Kind, Source, WorkState } from './types';
 
 export const KIND_LABEL: Record<Kind, string> = {
-  entry: '일지',
-  page: '문서',
-  task: '태스크',
-  block: '시간 블록',
-  day: '하루 메모',
+  entry: tr('일지'),
+  page: tr('문서'),
+  task: tr('태스크'),
+  block: tr('시간 블록'),
+  day: tr('하루 메모'),
 };
 
 /** The view an item kind lives in. */
 export const VIEW_OF: Record<Kind, { route: string; label: string }> = {
-  entry: { route: 'journal', label: '일지' },
-  day: { route: 'journal', label: '일지' },
-  page: { route: 'pages', label: '문서' },
-  task: { route: 'gantt', label: '간트' },
-  block: { route: 'timetable', label: '타임테이블' },
+  entry: { route: 'journal', label: tr('일지') },
+  day: { route: 'journal', label: tr('일지') },
+  page: { route: 'pages', label: tr('문서') },
+  task: { route: 'gantt', label: tr('간트') },
+  block: { route: 'timetable', label: tr('타임테이블') },
 };
 
 export const SOURCE_LABEL: Record<Source, string> = {
-  manual: '직접 작성',
+  manual: tr('직접 작성'),
   claude_code: 'Claude Code',
-  claude_chat: 'Claude 채팅',
-  import: '가져오기',
+  claude_chat: tr('Claude 채팅'),
+  import: tr('가져오기'),
 };
 
 /** Board columns, left to right. */
 export const WORK_STATES: readonly WorkState[] = ['planning', 'todo', 'doing', 'ops', 'done', 'cancelled'];
 export const WORK_STATE_LABEL: Record<WorkState, string> = {
-  planning: '기획',
-  todo: '대기',
-  doing: '진행 중',
-  ops: '운영',
-  done: '완료',
-  cancelled: '취소',
+  planning: tr('기획'),
+  todo: tr('대기'),
+  doing: tr('진행 중'),
+  ops: tr('운영'),
+  done: tr('완료'),
+  // '취소' alone is also the button "Cancel", so the state is not looked up by that key.
+  cancelled: isKorean ? '취소' : 'Cancelled',
 };
 export function isWorkState(v: unknown): v is WorkState {
   return typeof v === 'string' && (WORK_STATES as readonly string[]).includes(v);
@@ -44,36 +46,36 @@ export const TASK_STATUS_LABEL: Record<string, string> = WORK_STATE_LABEL;
 
 /** Short kind marker on a board card. */
 export const BOARD_KIND_LABEL: Record<Kind, string> = {
-  entry: '일지',
-  task: '할 일',
-  page: '문서',
-  block: '블록',
-  day: '메모',
+  entry: tr('일지'),
+  task: tr('할 일'),
+  page: tr('문서'),
+  block: tr('블록'),
+  day: tr('메모'),
 };
 
 export const ENTRY_STATUS_LABEL: Record<string, string> = {
-  live: '세션 진행 중',
-  final: '마감',
-  trivial: '사소함',
+  live: tr('세션 진행 중'),
+  final: tr('마감'),
+  trivial: tr('사소함'),
 };
 
 export const LOCKED_FIELD_LABEL: Record<string, string> = {
-  title: '제목',
-  body_md: '본문',
-  start_at: '시작',
-  end_at: '끝',
-  project: '프로젝트',
-  tags: '태그',
+  title: tr('제목'),
+  body_md: tr('본문'),
+  start_at: tr('시작'),
+  end_at: tr('끝'),
+  project: tr('프로젝트'),
+  tags: tr('태그'),
 };
 
 /** How an entry came to be, for the "자동 생성 / 직접 수정" marker. */
 export function originOf(item: Pick<Item, 'source' | 'locked_fields'>): { label: string; cls: string; title: string } {
-  if (item.source === 'manual') return { label: '직접 작성', cls: '', title: '직접 쓴 칸입니다' };
+  if (item.source === 'manual') return { label: tr('직접 작성'), cls: '', title: tr('직접 쓴 칸입니다') };
   if (item.locked_fields.length > 0) {
     const fields = item.locked_fields.map((f) => LOCKED_FIELD_LABEL[f] ?? f).join(', ');
-    return { label: '직접 수정', cls: 'edited', title: `직접 고친 항목: ${fields}. 자동 갱신은 이 항목을 건너뜁니다.` };
+    return { label: tr('직접 수정'), cls: 'edited', title: tr('직접 고친 항목: {fields}. 자동 갱신은 이 항목을 건너뜁니다.', { fields }) };
   }
-  return { label: '자동 생성', cls: 'auto', title: '자동으로 기록된 내용입니다. 틀리거나 낙관적일 수 있습니다.' };
+  return { label: tr('자동 생성'), cls: 'auto', title: tr('자동으로 기록된 내용입니다. 틀리거나 낙관적일 수 있습니다.') };
 }
 
 /** Where an item opens in the UI. */

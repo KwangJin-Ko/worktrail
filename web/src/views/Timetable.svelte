@@ -6,7 +6,8 @@
   import { Calendar, Interaction, TimeGrid } from '@event-calendar/core';
   import { api, errorText } from '../lib/api';
   import type { Item, TimelineEvent } from '../lib/types';
-  import { floatingToInstant, fmtMinutes, fmtTime, fmtTimeRange, fromWall, isDateStr, toIsoUtc, toWall, wallDateStr, weekdayLabel } from '../lib/time';
+  import { floatingToInstant, fmtDateLong, fmtMinutes, fmtMonthDay, fmtTime, fmtTimeRange, fromWall, isDateStr, toIsoUtc, toWall, wallDateStr } from '../lib/time';
+  import { isKorean, tr } from '../lib/i18n';
   import { SLOT_HEIGHT, boxHeight, drawnBox, eventFit, eventSize, joinCloseSpans } from '../lib/event-fit';
   import { router } from '../lib/router.svelte';
   import { toast, toastError, tz } from '../lib/stores.svelte';
@@ -95,7 +96,7 @@
         id: ev.event_id,
         start: box.startMs === span.startMs ? ev.start : toIsoUtc(new Date(box.startMs)),
         end: recorded ? toIsoUtc(new Date(box.endMs)) : ev.end,
-        title: ev.title || (ev.kind === 'block' ? '(제목 없는 블록)' : '(제목 없는 칸)'),
+        title: ev.title || (ev.kind === 'block' ? tr('(제목 없는 블록)') : tr('(제목 없는 칸)')),
         editable: ev.editable,
         startEditable: ev.editable,
         durationEditable: ev.editable,
@@ -107,7 +108,7 @@
           project: ev.project,
           range: recorded ? fmtTimeRange(ev.start, realEnd, zone) : null,
           at: recorded ? fmtTime(ev.start, zone) : null,
-          joined: span.count > 1 ? ` · ${span.count}구간 ${fmtMinutes(span.activeMs / 60000)}` : '',
+          joined: span.count > 1 ? ` · ${tr('{n}구간 {time}', { n: span.count, time: fmtMinutes(span.activeMs / 60000) })}` : '',
         } satisfies Extended,
       };
     });
@@ -143,7 +144,7 @@
       void fetchRange();
     } catch (e) {
       info.revert();
-      toastError(e, '시간을 바꾸지 못했습니다.');
+      toastError(e, tr('시간을 바꾸지 못했습니다.'));
     }
   }
 
@@ -153,7 +154,7 @@
     try {
       const created = await api.createItem({
         kind: 'block',
-        title: '새 블록',
+        title: tr('새 블록'),
         start_at: toIsoUtc(floatingToInstant(info.start, zone)),
         end_at: toIsoUtc(floatingToInstant(info.end, zone)),
       });
@@ -161,7 +162,7 @@
       panelId = created.id;
       await fetchRange();
     } catch (e) {
-      toastError(e, '블록을 만들지 못했습니다.');
+      toastError(e, tr('블록을 만들지 못했습니다.'));
     }
   }
 
@@ -171,7 +172,7 @@
     view: readView(),
     date: initialDate,
     timeZone: zone,
-    locale: 'ko',
+    locale: isKorean ? 'ko' : 'en-US',
     firstDay: 1,
     height: '100%',
     headerToolbar: { start: '', center: '', end: '' },
@@ -226,17 +227,19 @@
   }
 
   $effect(() => {
-    document.title = `타임테이블 · ${APP_NAME}`;
+    document.title = `${tr('타임테이블')} · ${APP_NAME}`;
   });
 
-  const fmtDay = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  const fmtDay = (d: Date) => fmtMonthDay(d.getMonth() + 1, d.getDate());
   const title = $derived.by(() => {
     if (!range) return '';
     const s = range.start;
     const last = new Date(range.end.getTime() - 1);
     const sStr = wallDateStr({ y: s.getFullYear(), m: s.getMonth() + 1, d: s.getDate() });
-    if (view === 'timeGridDay') return `${s.getFullYear()}년 ${fmtDay(s)} (${weekdayLabel(sStr)})`;
+    if (view === 'timeGridDay') return fmtDateLong(sStr);
     const sameMonth = s.getMonth() === last.getMonth();
+    // "Dec 7 – 13, 2026", "Nov 30 – Dec 6, 2026"
+    if (!isKorean) return `${fmtDay(s)} – ${sameMonth ? last.getDate() : fmtDay(last)}, ${s.getFullYear()}`;
     return `${s.getFullYear()}년 ${fmtDay(s)} – ${sameMonth ? `${last.getDate()}일` : fmtDay(last)}`;
   });
 
@@ -248,8 +251,7 @@
       if (ev.kind === 'block') plan += min;
       else if (ev.actual) actual += min;
     }
-    const fmt = (m: number) => (m >= 60 ? `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}` : `${m}분`);
-    return { plan: fmt(plan), actual: fmt(actual) };
+    return { plan: fmtMinutes(plan), actual: fmtMinutes(actual) };
   });
 
   function onPanelChange(item: Item): void {
@@ -271,30 +273,30 @@
 
 <div class="view">
   <div class="view-head">
-    <h1 class="view-title">타임테이블</h1>
-    <button class="btn icon" onclick={() => cal?.prev()} aria-label={view === 'timeGridDay' ? '이전 날' : '이전 주'}><Icon name="left" /></button>
+    <h1 class="view-title">{tr('타임테이블')}</h1>
+    <button class="btn icon" onclick={() => cal?.prev()} aria-label={view === 'timeGridDay' ? tr('이전 날') : tr('이전 주')}><Icon name="left" /></button>
     <span class="range">{title}</span>
-    <button class="btn icon" onclick={() => cal?.next()} aria-label={view === 'timeGridDay' ? '다음 날' : '다음 주'}><Icon name="right" /></button>
-    <button class="btn" onclick={gotoToday}>오늘</button>
-    <div class="seg" role="group" aria-label="보기">
-      <button aria-pressed={view === 'timeGridDay'} onclick={() => setView('timeGridDay')}>일</button>
-      <button aria-pressed={view === 'timeGridWeek'} onclick={() => setView('timeGridWeek')}>주</button>
+    <button class="btn icon" onclick={() => cal?.next()} aria-label={view === 'timeGridDay' ? tr('다음 날') : tr('다음 주')}><Icon name="right" /></button>
+    <button class="btn" onclick={gotoToday}>{tr('오늘')}</button>
+    <div class="seg" role="group" aria-label={tr('보기')}>
+      <button aria-pressed={view === 'timeGridDay'} onclick={() => setView('timeGridDay')}>{tr('일')}</button>
+      <button aria-pressed={view === 'timeGridWeek'} onclick={() => setView('timeGridWeek')}>{tr('주')}</button>
     </div>
-    {#if loading}<span class="faint small">불러오는 중…</span>{/if}
+    {#if loading}<span class="faint small">{tr('불러오는 중…')}</span>{/if}
     <span class="spacer"></span>
     <span class="legend">
-      <span class="key plan"></span>계획 <strong>{totals.plan}</strong>
-      <span class="key actual"></span>실제 <strong>{totals.actual}</strong>
+      <span class="key plan"></span>{tr('계획')} <strong>{totals.plan}</strong>
+      <span class="key actual"></span>{tr('실제')} <strong>{totals.actual}</strong>
     </span>
     {#if view === 'timeGridDay' && range}
-      <a class="btn ghost small" href={journalHrefOfRange()}>이 날 일지</a>
+      <a class="btn ghost small" href={journalHrefOfRange()}>{tr('이 날 일지')}</a>
     {/if}
   </div>
 
   {#if error}
     <div class="err" role="alert">
-      <span>시간표를 불러오지 못했습니다. {errorText(error)}</span>
-      <button class="btn small" onclick={() => fetchRange()}>다시 시도</button>
+      <span>{tr('시간표를 불러오지 못했습니다.')} {errorText(error)}</span>
+      <button class="btn small" onclick={() => fetchRange()}>{tr('다시 시도')}</button>
     </div>
   {/if}
 
@@ -304,14 +306,14 @@
         {@const ext = event.extendedProps as unknown as Extended}
         {@const size = eventSize(event.start.getTime(), event.end.getTime())}
         {@const time = ext.range ?? `${hm(event.start)}–${hm(event.end)}`}
-        {@const what = ext.actual ? '실제 ' : ext.kind === 'entry' ? '기록 ' : ''}
+        {@const what = ext.actual ? `${tr('실제')} ` : ext.kind === 'entry' ? `${tr('기록')} ` : ''}
         <div class="ev" title={`${what}${time}${ext.joined} ${event.title}${ext.project ? ` · ${ext.project}` : ''}`}>
           {#if size === 'short'}
             <div class="ev-line" class:tight={boxHeight(event.start.getTime(), event.end.getTime()) < 16}><span class="ev-time">{ext.at ?? hm(event.start)}</span> <span class="ev-title">{event.title}</span></div>
           {:else if size === 'full'}
             {@const room = eventFit(event.start.getTime(), event.end.getTime(), !!ext.project)}
             <div class="ev-time">
-              {#if ext.actual}<span class="ev-tag">실제</span>{:else if ext.kind === 'entry'}<span class="ev-tag">기록</span>{/if}
+              {#if ext.actual}<span class="ev-tag">{tr('실제')}</span>{:else if ext.kind === 'entry'}<span class="ev-tag">{tr('기록')}</span>{/if}
               {time}
             </div>
             <div class="ev-title clamp" style:-webkit-line-clamp={room.lines}>{event.title}</div>
@@ -321,7 +323,7 @@
       {/snippet}
     </Calendar>
   </div>
-  <p class="hint faint">빈 시간대를 끌면 계획 블록이 생깁니다. 블록은 끌어서 옮기고 아래 끝을 당겨 길이를 바꿉니다. ‘실제’ 는 세션 기록이라 여기서는 옮길 수 없습니다.</p>
+  <p class="hint faint">{tr('빈 시간대를 끌면 계획 블록이 생깁니다. 블록은 끌어서 옮기고 아래 끝을 당겨 길이를 바꿉니다. ‘실제’ 는 세션 기록이라 여기서는 옮길 수 없습니다.')}</p>
 </div>
 
 {#if panelId}
@@ -333,7 +335,7 @@
       onchange={onPanelChange}
       ondeleted={() => {
         void fetchRange();
-        toast('시간표에서 뺐습니다.');
+        toast(tr('시간표에서 뺐습니다.'));
       }}
     />
   {/key}

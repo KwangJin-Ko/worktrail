@@ -1,5 +1,6 @@
 <script lang="ts">
   import { APP_NAME } from '../lib/brand';
+  import { tr } from '../lib/i18n';
   // 검색: one box, filter chips, results grouped by day with highlighted snippets.
   import { tick, untrack } from 'svelte';
   import { api } from '../lib/api';
@@ -16,6 +17,9 @@
   const LIMIT = 50;
   const KINDS: (Kind | '')[] = ['', 'entry', 'page', 'task', 'block'];
   const SOURCES: (Source | '')[] = ['', 'claude_code', 'manual', 'claude_chat', 'import'];
+  // The words around the key caps in the result count line.
+  const moveParts = tr('{keys} 이동').split('{keys}');
+  const openParts = tr('{keys} 열기').split('{keys}');
 
   let f = $state<SearchFilters>(filtersFromQuery(router.route.query));
   let results = $state<SearchResult[]>([]);
@@ -27,7 +31,7 @@
   let retryTick = $state(0);
 
   $effect(() => {
-    document.title = f.q.trim() ? `${f.q.trim()} · 검색 · ${APP_NAME}` : `검색 · ${APP_NAME}`;
+    document.title = f.q.trim() ? `${f.q.trim()} · ${tr('검색')} · ${APP_NAME}` : `${tr('검색')} · ${APP_NAME}`;
   });
   $effect(() => {
     void loadLookups();
@@ -137,7 +141,7 @@
       r.item.work_state_at = saved.work_state_at;
       r.item.updated_at = saved.updated_at;
     } catch (e) {
-      toastError(e, '보드에 올리지 못했습니다.');
+      toastError(e, tr('보드에 올리지 못했습니다.'));
     } finally {
       boarding = null;
     }
@@ -158,64 +162,64 @@
 
 <div class="view">
   <div class="view-head">
-    <h1 class="view-title">검색</h1>
+    <h1 class="view-title">{tr('검색')}</h1>
     <label class="box">
       <Icon name="search" />
       <input
         bind:value={f.q}
         onkeydown={onBoxKeydown}
-        placeholder="일지, 문서, 태스크, 시간 블록에서 찾기"
-        aria-label="검색어"
+        placeholder={tr('일지, 문서, 태스크, 시간 블록에서 찾기')}
+        aria-label={tr('검색어')}
         autocomplete="off"
         spellcheck="false"
         use:focusBox
       />
       {#if f.q}
-        <button class="btn ghost icon small" onclick={() => (f.q = '')} aria-label="검색어 지우기"><Icon name="close" size={12} /></button>
+        <button class="btn ghost icon small" onclick={() => (f.q = '')} aria-label={tr('검색어 지우기')}><Icon name="close" size={12} /></button>
       {/if}
     </label>
   </div>
 
-  <div class="filters" role="group" aria-label="필터">
+  <div class="filters" role="group" aria-label={tr('필터')}>
     <div class="frow">
-      <span class="label">종류</span>
+      <span class="label">{tr('종류')}</span>
       <div class="chips">
         {#each KINDS as k (k)}
-          <button class="fchip" aria-pressed={f.kind === k} onclick={() => (f.kind = k)}>{k === '' ? '전체' : KIND_LABEL[k]}</button>
+          <button class="fchip" aria-pressed={f.kind === k} onclick={() => (f.kind = k)}>{k === '' ? tr('전체') : KIND_LABEL[k]}</button>
         {/each}
       </div>
-      <span class="label gap">출처</span>
+      <span class="label gap">{tr('출처')}</span>
       <div class="chips">
         {#each SOURCES as s (s)}
-          <button class="fchip" aria-pressed={f.source === s} onclick={() => (f.source = s)}>{s === '' ? '전체' : SOURCE_LABEL[s]}</button>
+          <button class="fchip" aria-pressed={f.source === s} onclick={() => (f.source = s)}>{s === '' ? tr('전체') : SOURCE_LABEL[s]}</button>
         {/each}
       </div>
     </div>
     <div class="frow">
       <label class="inline">
-        <span class="label">태그</span>
+        <span class="label">{tr('태그')}</span>
         <select class="select" bind:value={f.tag}>
-          <option value="">전체</option>
+          <option value="">{tr('전체')}</option>
           {#each lookups.tags as t (t.id)}<option value={t.name}>{t.name} ({t.count})</option>{/each}
           {#if f.tag && !lookups.tags.some((t) => t.name === f.tag)}<option value={f.tag}>{f.tag}</option>{/if}
         </select>
       </label>
       <label class="inline">
-        <span class="label">프로젝트</span>
+        <span class="label">{tr('프로젝트')}</span>
         <select class="select" bind:value={f.project}>
-          <option value="">전체</option>
+          <option value="">{tr('전체')}</option>
           {#each lookups.projects as p (p.name)}<option value={p.name}>{p.name} ({p.count})</option>{/each}
           {#if f.project && !lookups.projects.some((p) => p.name === f.project)}<option value={f.project}>{f.project}</option>{/if}
         </select>
       </label>
       <label class="inline">
-        <span class="label">기간</span>
-        <input class="input date" type="date" bind:value={f.from} aria-label="시작 날짜" max={f.to || undefined} />
+        <span class="label">{tr('기간')}</span>
+        <input class="input date" type="date" bind:value={f.from} aria-label={tr('시작 날짜')} max={f.to || undefined} />
         <span class="faint">–</span>
-        <input class="input date" type="date" bind:value={f.to} aria-label="끝 날짜" min={f.from || undefined} />
+        <input class="input date" type="date" bind:value={f.to} aria-label={tr('끝 날짜')} min={f.from || undefined} />
       </label>
       {#if activeFilters > 0}
-        <button class="btn ghost small" onclick={clearFilters}>필터 {activeFilters}개 지우기</button>
+        <button class="btn ghost small" onclick={clearFilters}>{tr('필터 {n}개 지우기', { n: activeFilters })}</button>
       {/if}
     </div>
   </div>
@@ -223,23 +227,25 @@
   <div class="view-body">
     <div class="column" bind:this={listEl}>
       {#if error}
-        <StateBox kind="error" title="검색하지 못했습니다" {error} onretry={() => (retryTick += 1)} />
+        <StateBox kind="error" title={tr('검색하지 못했습니다')} {error} onretry={() => (retryTick += 1)} />
       {:else if !hasCriteria(f)}
-        <StateBox kind="empty" title="무엇을 찾을까요?">
-          <span>글자 그대로 찾습니다. 한글 두 글자(<code>회의</code>)도, 코드 이름(<code>handle_login</code>, <code>auth.rs</code>)도 됩니다.</span>
-          <span>검색어 없이 필터만 고르면 최근 순으로 나열합니다. 어디서나 <kbd>Ctrl</kbd> <kbd>K</kbd> 로 빠른 검색을 열 수 있습니다.</span>
+        <StateBox kind="empty" title={tr('무엇을 찾을까요?')}>
+          <!-- Fixed text with its own <code>/<kbd> marks and no values in it, so {@html} is safe. -->
+          <span>{@html tr('글자 그대로 찾습니다. 한글 두 글자(<code>회의</code>)도, 코드 이름(<code>handle_login</code>, <code>auth.rs</code>)도 됩니다.')}</span>
+          <span>{@html tr('검색어 없이 필터만 고르면 최근 순으로 나열합니다. 어디서나 <kbd>Ctrl</kbd> <kbd>K</kbd> 로 빠른 검색을 열 수 있습니다.')}</span>
         </StateBox>
       {:else if loading && !searched}
-        <StateBox kind="loading" title="찾는 중…" />
+        <StateBox kind="loading" title={tr('찾는 중…')} />
       {:else if searched && results.length === 0}
-        <StateBox kind="empty" title="맞는 항목이 없습니다">
-          <span>‘간트차트’ 와 ‘간트 차트’ 는 다른 글자로 봅니다. 띄어쓰기를 바꾸거나 더 짧은 낱말로 찾아 보세요.</span>
-          {#if activeFilters > 0}<button class="btn small" onclick={clearFilters}>필터 지우고 다시 찾기</button>{/if}
+        <StateBox kind="empty" title={tr('맞는 항목이 없습니다')}>
+          <span>{tr('‘간트차트’ 와 ‘간트 차트’ 는 다른 글자로 봅니다. 띄어쓰기를 바꾸거나 더 짧은 낱말로 찾아 보세요.')}</span>
+          {#if activeFilters > 0}<button class="btn small" onclick={clearFilters}>{tr('필터 지우고 다시 찾기')}</button>{/if}
         </StateBox>
       {:else}
+        {@const countParts = (results.length < total ? tr('결과 {n}개 중 {m}개 표시', { m: results.length }) : tr('결과 {n}개')).split('{n}')}
         <p class="count" aria-live="polite" class:dim={loading}>
-          결과 <strong>{total}</strong>개{results.length < total ? ` 중 ${results.length}개 표시` : ''}
-          <span class="keys faint"><kbd>↑</kbd> <kbd>↓</kbd> 이동 · <kbd>Enter</kbd> 열기</span>
+          {countParts[0]}<strong>{total}</strong>{countParts[1] ?? ''}
+          <span class="keys faint">{moveParts[0]}<kbd>↑</kbd> <kbd>↓</kbd>{moveParts[1] ?? ''} · {openParts[0]}<kbd>Enter</kbd>{openParts[1] ?? ''}</span>
         </p>
         {#each groups as g (g.date)}
           <section class="day">
@@ -248,8 +254,8 @@
               <div class="hit">
                 <SearchResultRow result={r} active={r.item.id === activeId} />
                 {#if !r.item.work_state && r.item.kind !== 'day'}
-                  <button class="btn small to-board" onclick={() => toBoard(r)} disabled={boarding === r.item.id} title="진행 상태를 ‘대기’ 로 두어 보드에 올립니다">
-                    <Icon name="board" size={12} />보드에 올리기
+                  <button class="btn small to-board" onclick={() => toBoard(r)} disabled={boarding === r.item.id} title={tr('진행 상태를 ‘대기’ 로 두어 보드에 올립니다')}>
+                    <Icon name="board" size={12} />{tr('보드에 올리기')}
                   </button>
                 {/if}
               </div>
@@ -257,7 +263,7 @@
           </section>
         {/each}
         {#if results.length < total}
-          <button class="btn more" onclick={more} disabled={loadingMore}>{loadingMore ? '불러오는 중…' : `더 보기 (${total - results.length}개 남음)`}</button>
+          <button class="btn more" onclick={more} disabled={loadingMore}>{loadingMore ? tr('불러오는 중…') : tr('더 보기 ({n}개 남음)', { n: total - results.length })}</button>
         {/if}
       {/if}
     </div>

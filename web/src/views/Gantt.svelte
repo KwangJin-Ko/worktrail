@@ -6,7 +6,8 @@
   import { ApiError, api, errorText } from '../lib/api';
   import type { GanttData, GanttTask, Item, ItemInput, Link } from '../lib/types';
   import { BOARD_KIND_LABEL, TASK_STATUS_LABEL, ownCodePart } from '../lib/labels';
-  import { fmtDateTime, fmtMinutes, instantToFloating } from '../lib/time';
+  import { fmtDateTime, fmtMinutes, fmtYearMonth, instantToFloating, monthLabel, yearLabel } from '../lib/time';
+  import { isKorean, tr } from '../lib/i18n';
   import { daysBetween, fromChartDates, toChartDates } from '../lib/gantt-dates';
   import { router } from '../lib/router.svelte';
   import { isDark, loadLookups, lookups, toast, toastError, tz } from '../lib/stores.svelte';
@@ -46,11 +47,11 @@
 
   // How much time a cell of the timeline covers. Remembered in this browser.
   const ZOOMS = [
-    { label: '월', unit: 'month', cell: 96, perDay: 96 / 30.4 },
-    { label: '주', unit: 'week', cell: 70, perDay: 10 },
-    { label: '일 (좁게)', unit: 'day', cell: 22, perDay: 22 },
-    { label: '일', unit: 'day', cell: 34, perDay: 34 },
-    { label: '일 (넓게)', unit: 'day', cell: 56, perDay: 56 },
+    { label: tr('월'), unit: 'month', cell: 96, perDay: 96 / 30.4 },
+    { label: tr('주'), unit: 'week', cell: 70, perDay: 10 },
+    { label: tr('일 (좁게)'), unit: 'day', cell: 22, perDay: 22 },
+    { label: tr('일'), unit: 'day', cell: 34, perDay: 34 },
+    { label: tr('일 (넓게)'), unit: 'day', cell: 56, perDay: 56 },
   ] as const;
   const ZOOM_KEY = 'worktrail.gantt.zoom';
   const savedZoom = Number(localStorage.getItem(ZOOM_KEY) ?? '3');
@@ -71,16 +72,16 @@
   const scales = $derived(
     level.unit === 'month'
       ? [
-          { unit: 'year', step: 1, format: (d: Date) => `${d.getFullYear()}년` },
-          { unit: 'month', step: 1, format: (d: Date) => `${d.getMonth() + 1}월` },
+          { unit: 'year', step: 1, format: (d: Date) => yearLabel(d.getFullYear()) },
+          { unit: 'month', step: 1, format: (d: Date) => monthLabel(d.getMonth() + 1) },
         ]
       : level.unit === 'week'
         ? [
-            { unit: 'month', step: 1, format: (d: Date) => `${d.getFullYear()}년 ${d.getMonth() + 1}월` },
+            { unit: 'month', step: 1, format: (d: Date) => fmtYearMonth(d.getFullYear(), d.getMonth() + 1) },
             { unit: 'week', step: 1, format: (d: Date) => `${d.getMonth() + 1}/${d.getDate()}~` },
           ]
         : [
-            { unit: 'month', step: 1, format: (d: Date) => `${d.getFullYear()}년 ${d.getMonth() + 1}월` },
+            { unit: 'month', step: 1, format: (d: Date) => fmtYearMonth(d.getFullYear(), d.getMonth() + 1) },
             { unit: 'day', step: 1, format: (d: Date) => String(d.getDate()) },
           ],
   );
@@ -91,10 +92,11 @@
   // "실제" (time recorded by linked sessions) exists for tasks only: no column when nothing has any.
   const hasActual = $derived(data?.tasks.some((t) => t.actual_minutes > 0) ?? false);
   const columns = $derived([
-    { id: 'text', header: '항목', flexgrow: 1, width: nameWidth, sort: false, cell: GanttName },
-    { id: 'kindLabel', header: '종류', width: 48, align: 'center' as const, sort: false },
-    { id: 'statusLabel', header: '상태', width: 72, sort: false, cell: GanttState },
-    ...(hasActual ? [{ id: 'actualLabel', header: '실제 시간', width: 72, align: 'right' as const, sort: false }] : []),
+    { id: 'text', header: tr('항목'), flexgrow: 1, width: nameWidth, sort: false, cell: GanttName },
+    // English labels are longer ("Document", "In progress", "Actual time").
+    { id: 'kindLabel', header: tr('종류'), width: isKorean ? 48 : 76, align: 'center' as const, sort: false },
+    { id: 'statusLabel', header: tr('상태'), width: isKorean ? 72 : 98, sort: false, cell: GanttState },
+    ...(hasActual ? [{ id: 'actualLabel', header: tr('실제 시간'), width: isKorean ? 72 : 92, align: 'right' as const, sort: false }] : []),
   ]);
   // Today in the owner's zone, as the chart's "floating" local date.
   const todayFloating = (() => {
@@ -182,7 +184,7 @@
         const dates = toChartDates(t.start_at!, t.end_at, zone);
         return {
           id: t.id,
-          text: t.title || '(제목 없음)',
+          text: t.title || tr('(제목 없음)'),
           code: t.code,
           // In the list a row below its parent shows only its own part of the number, like the document tree.
           gridCode: shownCode(t),
@@ -239,7 +241,7 @@
   });
   $effect(() => {
     void loadLookups();
-    document.title = `간트 · ${APP_NAME}`;
+    document.title = `${tr('간트')} · ${APP_NAME}`;
   });
 
   /** Refresh numbers without re-feeding the chart (keeps scroll and selection). */
@@ -271,7 +273,7 @@
       task.progress = updated.progress;
       chartTasks = chartTasks.map((t) => (t.id === id ? { ...t, start: now.start, end: now.end, progress } : t));
     } catch (e) {
-      toastError(e, '일정을 저장하지 못했습니다.');
+      toastError(e, tr('일정을 저장하지 못했습니다.'));
       void load();
     }
   }
@@ -287,15 +289,15 @@
       linkById.set(ev.id, link);
       if (data && !data.links.some((l) => l.src === link.src && l.dst === link.dst)) data.links.push(link);
       if (ev.link.type && ev.link.type !== 'e2s') {
-        toast('의존은 "선행이 끝나야 시작" 한 종류만 저장됩니다.');
+        toast(tr('의존은 "선행이 끝나야 시작" 한 종류만 저장됩니다.'));
         void load();
       }
     } catch (e) {
       const title = (id: string) => data?.tasks.find((t) => t.id === id)?.title ?? id;
       linkError =
         e instanceof ApiError && e.code === 'cycle'
-          ? `‘${title(link.dst)}’ → ‘${title(link.src)}’ 의존선은 순환이 생겨 만들 수 없습니다. 선을 지웠습니다.`
-          : `의존선을 저장하지 못했습니다: ${errorText(e)}`;
+          ? tr('‘{from}’ → ‘{to}’ 의존선은 순환이 생겨 만들 수 없습니다. 선을 지웠습니다.', { from: title(link.dst), to: title(link.src) })
+          : tr('의존선을 저장하지 못했습니다: {error}', { error: errorText(e) });
       muted += 1;
       try {
         await ganttApi?.exec('delete-link', { id: ev.id });
@@ -313,7 +315,7 @@
       await api.deleteLink(link);
       if (data) data.links = data.links.filter((l) => !(l.src === link.src && l.dst === link.dst));
     } catch (e) {
-      toastError(e, '의존선을 지우지 못했습니다.');
+      toastError(e, tr('의존선을 지우지 못했습니다.'));
       void load();
     }
   }
@@ -369,13 +371,13 @@
     if (creating) return;
     creating = true;
     try {
-      const created = await api.createItem({ kind: 'task', title: '새 태스크', status: 'todo', progress: 0, project: project || null });
+      const created = await api.createItem({ kind: 'task', title: tr('새 태스크'), status: 'todo', progress: 0, project: project || null });
       focusTitle = true;
       selectedId = created.id;
       panelId = created.id;
       await load();
     } catch (e) {
-      toastError(e, '태스크를 만들지 못했습니다.');
+      toastError(e, tr('태스크를 만들지 못했습니다.'));
     } finally {
       creating = false;
     }
@@ -411,47 +413,47 @@
 
 <div class="view">
   <div class="view-head">
-    <h1 class="view-title">간트</h1>
+    <h1 class="view-title">{tr('간트')}</h1>
     <label class="inline">
-      <span class="label">프로젝트</span>
+      <span class="label">{tr('프로젝트')}</span>
       <select class="select" bind:value={project}>
-        <option value="">전체</option>
+        <option value="">{tr('전체')}</option>
         {#each lookups.projects as p (p.name)}<option value={p.name}>{p.name}</option>{/each}
       </select>
     </label>
-    {#if loading && data}<span class="faint small">불러오는 중…</span>{/if}
-    <div class="zoom" role="group" aria-label="타임라인 확대/축소">
-      <button class="btn ghost icon small" onclick={() => setZoom(zoom - 1)} disabled={zoom === 0} aria-label="축소" title="축소 (더 긴 기간)">−</button>
-      <span class="zoom-label">{level.label}</span>
-      <button class="btn ghost icon small" onclick={() => setZoom(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label="확대" title="확대 (더 자세히)">+</button>
+    {#if loading && data}<span class="faint small">{tr('불러오는 중…')}</span>{/if}
+    <div class="zoom" role="group" aria-label={tr('타임라인 확대/축소')}>
+      <button class="btn ghost icon small" onclick={() => setZoom(zoom - 1)} disabled={zoom === 0} aria-label={tr('축소')} title={tr('축소 (더 긴 기간)')}>−</button>
+      <span class="zoom-label" class:en={!isKorean}>{level.label}</span>
+      <button class="btn ghost icon small" onclick={() => setZoom(zoom + 1)} disabled={zoom === ZOOMS.length - 1} aria-label={tr('확대')} title={tr('확대 (더 자세히)')}>+</button>
     </div>
     <span class="spacer"></span>
     {#if data}
       <span class="muted small"
-        >일정 있는 항목 {scheduled.length}{unscheduled.length > 0 ? ` · 날짜 없음 ${unscheduled.length}` : ''} · 의존선 {data.links.length}</span
+        >{tr('일정 있는 항목 {n}', { n: scheduled.length })}{unscheduled.length > 0 ? ` · ${tr('날짜 없음 {n}', { n: unscheduled.length })}` : ''} · {tr('의존선 {n}', { n: data.links.length })}</span
       >
     {/if}
-    <button class="btn primary" onclick={createTask} disabled={creating}><Icon name="plus" size={14} />새 태스크</button>
+    <button class="btn primary" onclick={createTask} disabled={creating}><Icon name="plus" size={14} />{tr('새 태스크')}</button>
   </div>
 
   {#if linkError}
     <div class="banner" role="alert">
       <span>{linkError}</span>
-      <button class="btn ghost icon small" onclick={() => (linkError = '')} aria-label="알림 닫기"><Icon name="close" size={12} /></button>
+      <button class="btn ghost icon small" onclick={() => (linkError = '')} aria-label={tr('알림 닫기')}><Icon name="close" size={12} /></button>
     </div>
   {/if}
 
   {#if error && !data}
-    <StateBox kind="error" title="간트를 불러오지 못했습니다" {error} onretry={load} />
+    <StateBox kind="error" title={tr('간트를 불러오지 못했습니다')} {error} onretry={load} />
   {:else if !data}
-    <StateBox kind="loading" title="일정 불러오는 중…" />
+    <StateBox kind="loading" title={tr('일정 불러오는 중…')} />
   {:else}
     <div class="layout" class:has-side={unscheduled.length > 0}>
       <div class="chart-col">
         {#if scheduled.length === 0}
-          <StateBox kind="empty" title="차트에 올릴 항목이 없습니다">
-            <span>보드에 올린 문서·일지와 태스크 가운데 시작 날짜가 있는 것이 간트에 나타납니다. 보드에 항목을 올리거나, ‘날짜 없는 항목’ 목록에서 날짜를 넣으세요.</span>
-            <button class="btn" onclick={createTask} disabled={creating}><Icon name="plus" size={14} />새 태스크</button>
+          <StateBox kind="empty" title={tr('차트에 올릴 항목이 없습니다')}>
+            <span>{tr('보드에 올린 문서·일지와 태스크 가운데 시작 날짜가 있는 것이 간트에 나타납니다. 보드에 항목을 올리거나, ‘날짜 없는 항목’ 목록에서 날짜를 넣으세요.')}</span>
+            <button class="btn" onclick={createTask} disabled={creating}><Icon name="plus" size={14} />{tr('새 태스크')}</button>
           </StateBox>
         {:else}
           <div class="chart">
@@ -466,39 +468,39 @@
         <div class="detail" aria-live="polite">
           {#if selected}
             <div class="row wrap">
-              <strong>{selected.title || '(제목 없음)'}</strong>
+              <strong>{selected.title || tr('(제목 없음)')}</strong>
               <span class="badge">{BOARD_KIND_LABEL[selected.kind] ?? selected.kind}</span>
               <span class="badge">{stateLabel(selected)}</span>
-              {#if selected.kind === 'task'}<span class="muted small">진행 {selected.progress ?? 0}%</span>{/if}
+              {#if selected.kind === 'task'}<span class="muted small">{tr('진행 {n}%', { n: selected.progress ?? 0 })}</span>{/if}
               {#if selected.project}<span class="chip project">{selected.project}</span>{/if}
               {#each selected.tags as t (t)}<span class="chip tag">{t}</span>{/each}
               <span class="spacer"></span>
-              <span class="small muted">실제</span>
+              <span class="small muted">{tr('실제')}</span>
               <span class="badge auto">{fmtMinutes(selected.actual_minutes)}</span>
               <button
                 class="btn small"
                 onclick={() => {
                   focusTitle = false;
                   panelId = selected.id;
-                }}><Icon name="props" size={12} />속성</button
+                }}><Icon name="props" size={12} />{tr('속성')}</button
               >
             </div>
             {#if selected.entries.length > 0}
               <ul class="sessions">
                 {#each selected.entries as e (e.id)}
                   <li>
-                    <a class="mono" href={entryHref(e)}>{fmtDateTime(e.start_at, zone) || '일지'}</a>
-                    <span class="grow">{e.title || '(제목 없음)'}</span>
+                    <a class="mono" href={entryHref(e)}>{fmtDateTime(e.start_at, zone) || tr('일지')}</a>
+                    <span class="grow">{e.title || tr('(제목 없음)')}</span>
                     <span class="muted">{fmtMinutes(e.active_minutes)}</span>
                   </li>
                 {/each}
               </ul>
             {:else if selected.kind === 'task'}
-              <p class="faint small">연결된 세션이 없습니다. 일지 칸의 속성에서 ‘연결 태스크’ 로 이 태스크를 고르면 여기에 실제 시간이 쌓입니다.</p>
+              <p class="faint small">{tr('연결된 세션이 없습니다. 일지 칸의 속성에서 ‘연결 태스크’ 로 이 태스크를 고르면 여기에 실제 시간이 쌓입니다.')}</p>
             {/if}
           {:else}
             <p class="faint small">
-              막대를 끌면 날짜가, 끝을 당기면 기간이 저장됩니다. 선행 막대 오른쪽 끝의 동그라미를 누른 다음 뒤따를 막대 왼쪽 끝의 동그라미를 누르면 의존선이 생기고, 선을 누르면 지울 수 있습니다. 막대를 두 번 누르면 속성이 열립니다.
+              {tr('막대를 끌면 날짜가, 끝을 당기면 기간이 저장됩니다. 선행 막대 오른쪽 끝의 동그라미를 누른 다음 뒤따를 막대 왼쪽 끝의 동그라미를 누르면 의존선이 생기고, 선을 누르면 지울 수 있습니다. 막대를 두 번 누르면 속성이 열립니다.')}
             </p>
           {/if}
         </div>
@@ -506,9 +508,9 @@
 
       <!-- Only when there is something to list: an empty column would take the chart's width. -->
       {#if unscheduled.length > 0}
-        <aside class="side" aria-label="날짜 없는 항목">
+        <aside class="side" aria-label={tr('날짜 없는 항목')}>
           <div class="side-head">
-            <strong>날짜 없는 항목</strong>
+            <strong>{tr('날짜 없는 항목')}</strong>
             <span class="faint">{unscheduled.length}</span>
           </div>
           <ul class="unsched">
@@ -522,18 +524,18 @@
                     panelId = t.id;
                   }}
                 >
-                  <span class="t">{t.title || '(제목 없음)'}</span>
+                  <span class="t">{t.title || tr('(제목 없음)')}</span>
                   <span class="m">
                     <span class="badge">{BOARD_KIND_LABEL[t.kind] ?? t.kind}</span>
                     <span class="badge">{stateLabel(t)}</span>
                     {#if t.project}<span class="chip project">{t.project}</span>{/if}
-                    {#if t.actual_minutes > 0}<span class="muted">실제 {fmtMinutes(t.actual_minutes)}</span>{/if}
+                    {#if t.actual_minutes > 0}<span class="muted">{tr('실제 {time}', { time: fmtMinutes(t.actual_minutes) })}</span>{/if}
                   </span>
                 </button>
               </li>
             {/each}
           </ul>
-          <p class="faint small pad">누르면 속성이 열립니다. 시작·끝을 넣으면 차트로 옮겨집니다.</p>
+          <p class="faint small pad">{tr('누르면 속성이 열립니다. 시작·끝을 넣으면 차트로 옮겨집니다.')}</p>
         </aside>
       {/if}
     </div>
@@ -574,6 +576,10 @@
     text-align: center;
     font-size: 12px;
     color: var(--text-2);
+  }
+  /* "Day (narrow)" is wider than '일 (좁게)'; one width keeps the + button still. */
+  .zoom-label.en {
+    min-width: 82px;
   }
   .inline {
     display: inline-flex;

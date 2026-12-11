@@ -2,6 +2,7 @@
   // "앱 받기" at the bottom right: shown in a browser on Windows while the server has an app to
   // hand out. Not inside the app itself (it marks its pages with `window.worktrailApp`).
   import { onMount } from 'svelte';
+  import { tr } from '../lib/i18n';
 
   const HIDE_KEY = 'worktrail.app-download.hidden';
   let version = $state<string | null>(null);
@@ -39,14 +40,14 @@
 
 {#if version && !hidden}
   <div class="app-download">
-    <a href="/app/worktrail-app.exe" download title="윈도우 앱 {version} 내려받기">
+    <a href="/app/worktrail-app.exe" download title={tr('윈도우 앱 {version} 내려받기', { version })}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"
         ><path d="M8 2v8m0 0-3-3m3 3 3-3M3 13h10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg
       >
-      <span>앱 받기</span>
+      <span>{tr('앱 받기')}</span>
       <span class="v">{version}</span>
     </a>
-    <button type="button" onclick={hide} aria-label="앱 받기 버튼 숨기기" title="숨기기">×</button>
+    <button type="button" onclick={hide} aria-label={tr('앱 받기 버튼 숨기기')} title={tr('숨기기')}>×</button>
   </div>
 {/if}
 

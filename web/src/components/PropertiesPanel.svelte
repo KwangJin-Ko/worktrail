@@ -4,7 +4,7 @@
   // Text and time controls commit when the owner leaves them (or presses Enter), so one edit is one PATCH.
   import { onMount, untrack } from 'svelte';
   import { ApiError, api, errorText } from '../lib/api';
-  import type { GanttTask, Item, ItemDetail, ItemInput, ItemLite, Link } from '../lib/types';
+  import type { GanttTask, Item, ItemDetail, ItemInput, ItemLite, Kind, Link } from '../lib/types';
   import { ENTRY_STATUS_LABEL, KIND_LABEL, SOURCE_LABEL, TASK_STATUS_LABEL, VIEW_OF, itemHref, originOf } from '../lib/labels';
   import { editedLocalInput, fmtDateTime, fmtMinutes, fmtTimeRange, fromLocalInput, toLocalInput } from '../lib/time';
   import { router } from '../lib/router.svelte';
@@ -14,6 +14,7 @@
   import StateBox from './StateBox.svelte';
   import TagInput from './TagInput.svelte';
   import WorkStateControl from './WorkStateControl.svelte';
+  import { tr } from '../lib/i18n';
 
   let {
     itemId,
@@ -59,7 +60,15 @@
   let timeNote = $state('');
   // Time values already on their way to the server, so a second blur before the answer sends nothing.
   let sentTime: { start_at?: string; end_at?: string } = {};
-  const TIME_ORDER = '끝 시각이 시작보다 빠릅니다.';
+  // Whole phrases, so each language orders the words its own way.
+  const OPEN_IN: Record<Kind, string> = {
+    entry: tr('일지에서 열기'),
+    day: tr('일지에서 열기'),
+    page: tr('문서에서 열기'),
+    task: tr('간트에서 열기'),
+    block: tr('타임테이블에서 열기'),
+  };
+  const TIME_ORDER = tr('끝 시각이 시작보다 빠릅니다.');
 
   // Keyboard: focus moves into the panel when it opens and goes back to where it was when it closes
   // (the 속성 button, a chart bar, ...), so the callers need no focus code of their own.
@@ -110,7 +119,7 @@
   const needsTasks = $derived(kind === 'entry' || kind === 'block' || kind === 'task');
   const loggedTask = $derived(detail?.links_out.find((l) => l.rel === 'logs')?.dst ?? '');
   const deps = $derived(detail?.links_out.filter((l) => l.rel === 'depends_on').map((l) => l.dst) ?? []);
-  const taskTitle = (id: string) => tasks?.find((t) => t.id === id)?.title ?? '(알 수 없는 태스크)';
+  const taskTitle = (id: string) => tasks?.find((t) => t.id === id)?.title ?? tr('(알 수 없는 태스크)');
 
   /**
    * Drafts follow the item. After a save the control the owner is typing in right now is left alone:
@@ -181,7 +190,7 @@
         detail.item = e.current;
         syncDrafts(e.current);
         onchange?.(e.current);
-        fieldError = '다른 곳에서 먼저 수정되어 최신 내용으로 바꿨습니다. 다시 고쳐 주세요.';
+        fieldError = tr('다른 곳에서 먼저 수정되어 최신 내용으로 바꿨습니다. 다시 고쳐 주세요.');
       } else {
         fieldError = errorText(e);
         syncDrafts(detail.item);
@@ -221,8 +230,8 @@
     if (unfinished) {
       timeNote =
         item.kind === 'block'
-          ? '시각을 끝까지 넣지 않아 저장하지 않고 되돌렸습니다.'
-          : '시각을 끝까지 넣지 않아 저장하지 않고 되돌렸습니다. 시간을 없애려면 ‘지우기’ 를 누르세요.';
+          ? tr('시각을 끝까지 넣지 않아 저장하지 않고 되돌렸습니다.')
+          : tr('시각을 끝까지 넣지 않아 저장하지 않고 되돌렸습니다. 시간을 없애려면 ‘지우기’ 를 누르세요.');
     }
     const start = fromLocalInput(dStart, zone);
     const end = fromLocalInput(dEnd, zone);
@@ -292,7 +301,7 @@
     } catch (e) {
       linkError =
         e instanceof ApiError && e.code === 'cycle'
-          ? `‘${taskTitle(link.dst)}’ 를 선행으로 두면 순환 의존이 생겨 연결할 수 없습니다.`
+          ? tr('‘{title}’ 를 선행으로 두면 순환 의존이 생겨 연결할 수 없습니다.', { title: taskTitle(link.dst) })
           : errorText(e);
     }
   }
@@ -316,18 +325,18 @@
     try {
       await api.deleteItem(id);
       ondeleted?.(id);
-      toast(`‘${label}’ 삭제했습니다.`, 'info', 5000, {
-        label: '되돌리기',
+      toast(tr('‘{label}’ 삭제했습니다.', { label }), 'info', 5000, {
+        label: tr('되돌리기'),
         run: () => {
           api.restoreItem(id).then(
             (restored) => onchange?.(restored),
-            (e) => toastError(e, '되돌리지 못했습니다.'),
+            (e) => toastError(e, tr('되돌리지 못했습니다.')),
           );
         },
       });
       onclose();
     } catch (e) {
-      toastError(e, '삭제하지 못했습니다.');
+      toastError(e, tr('삭제하지 못했습니다.'));
     }
   }
 
@@ -348,17 +357,17 @@
 
 <svelte:window {onkeydown} />
 
-<aside class="panel" class:docked aria-label="속성" tabindex="-1" bind:this={panelEl}>
+<aside class="panel" class:docked aria-label={tr('속성')} tabindex="-1" bind:this={panelEl}>
   <header>
-    <strong>속성</strong>
+    <strong>{tr('속성')}</strong>
     {#if item}
       <span class="badge">{KIND_LABEL[item.kind]}</span>
     {/if}
     <span class="spacer"></span>
     <span class="save faint" aria-live="polite">
-      {#if saving > 0}저장 중…{:else if savedAt}저장됨 {fmtDateTime(savedAt, zone).split(' ').pop()}{/if}
+      {#if saving > 0}{tr('저장 중…')}{:else if savedAt}{tr('저장됨 {time}', { time: fmtDateTime(savedAt, zone).split(' ').pop() ?? '' })}{/if}
     </span>
-    {#if !docked}<button class="btn ghost icon" onclick={onclose} aria-label="속성 닫기" title="닫기 (Esc)"><Icon name="close" /></button>{/if}
+    {#if !docked}<button class="btn ghost icon" onclick={onclose} aria-label={tr('속성 닫기')} title={tr('닫기 (Esc)')}><Icon name="close" /></button>{/if}
   </header>
 
   {#if error}
@@ -371,14 +380,14 @@
 
       {#if item.kind !== 'day'}
         <label class="field">
-          <span class="label">제목</span>
+          <span class="label">{tr('제목')}</span>
           <input
             class="input"
             bind:value={dTitle}
             bind:this={elTitle}
             onblur={commitTitle}
             onkeydown={blurOnEnter}
-            placeholder="제목 없음"
+            placeholder={tr('제목 없음')}
             use:focusIf
           />
         </label>
@@ -389,7 +398,7 @@
         <div class="row wrap">
           <span class={`badge ${origin.cls}`} title={origin.title}>{origin.label}</span>
           <span class="badge">{SOURCE_LABEL[item.source]}</span>
-          {#if item.facts}<span class="muted small">활동 {fmtMinutes(item.facts.active_minutes)}</span>{/if}
+          {#if item.facts}<span class="muted small">{tr('활동 {time}', { time: fmtMinutes(item.facts.active_minutes) })}</span>{/if}
         </div>
         {#if item.locked_fields.length > 0}
           <p class="hint">
@@ -397,8 +406,8 @@
             {#if item.source === 'claude_code'}
               <button
                 class="linklike"
-                title="지금 내용은 그대로 두고, 이 세션에 다음 기록이 들어올 때부터 다시 자동으로 채웁니다"
-                onclick={() => patch({ locked_fields: [] })}>자동 갱신에 다시 맡기기</button
+                title={tr('지금 내용은 그대로 두고, 이 세션에 다음 기록이 들어올 때부터 다시 자동으로 채웁니다')}
+                onclick={() => patch({ locked_fields: [] })}>{tr('자동 갱신에 다시 맡기기')}</button
               >
             {/if}
           </p>
@@ -410,7 +419,7 @@
         {@const clearable = item.kind !== 'block'}
         <div class="times">
           <div class="time-row">
-            <label class="label" for="prop-start">시작</label>
+            <label class="label" for="prop-start">{tr('시작')}</label>
             <input
               id="prop-start"
               class="input"
@@ -424,14 +433,14 @@
               <button
                 class="btn ghost small"
                 onclick={() => clearTime('start')}
-                aria-label="시작 시간 지우기"
-                title={item.kind === 'task' && item.end_at ? '시작을 지우면 끝도 함께 지워지고 간트 차트에서 빠집니다' : '시작 시간을 비웁니다'}
-                >지우기</button
+                aria-label={tr('시작 시간 지우기')}
+                title={item.kind === 'task' && item.end_at ? tr('시작을 지우면 끝도 함께 지워지고 간트 차트에서 빠집니다') : tr('시작 시간을 비웁니다')}
+                >{tr('지우기')}</button
               >
             {/if}
           </div>
           <div class="time-row">
-            <label class="label" for="prop-end">끝</label>
+            <label class="label" for="prop-end">{tr('끝')}</label>
             <input
               id="prop-end"
               class="input"
@@ -442,26 +451,28 @@
               onkeydown={blurOnEnter}
             />
             {#if clearable && item.end_at}
-              <button class="btn ghost small" onclick={() => clearTime('end')} aria-label="끝 시간 지우기" title="끝 시간을 비웁니다">지우기</button>
+              <button class="btn ghost small" onclick={() => clearTime('end')} aria-label={tr('끝 시간 지우기')} title={tr('끝 시간을 비웁니다')}>{tr('지우기')}</button>
             {/if}
           </div>
         </div>
         {#if timeNote}<p class="hint note" role="status">{timeNote}</p>{/if}
         <p class="hint">
-          시간대 {zone} 기준 · 칸을 벗어나거나 Enter 를 누르면 저장됩니다{item.kind === 'task' && !item.start_at ? ' · 날짜를 넣으면 간트에 나타납니다' : ''}
+          {item.kind === 'task' && !item.start_at
+            ? tr('시간대 {zone} 기준 · 칸을 벗어나거나 Enter 를 누르면 저장됩니다 · 날짜를 넣으면 간트에 나타납니다', { zone })
+            : tr('시간대 {zone} 기준 · 칸을 벗어나거나 Enter 를 누르면 저장됩니다', { zone })}
         </p>
       {/if}
 
       {#if item.kind === 'task'}
         <div class="two">
           <label class="field">
-            <span class="label">상태</span>
-            <select class="select" value={item.status ?? 'todo'} onchange={(e) => patch({ status: e.currentTarget.value })} title="보드의 열과 같은 값입니다">
+            <span class="label">{tr('상태')}</span>
+            <select class="select" value={item.status ?? 'todo'} onchange={(e) => patch({ status: e.currentTarget.value })} title={tr('보드의 열과 같은 값입니다')}>
               {#each Object.entries(TASK_STATUS_LABEL) as [v, l] (v)}<option value={v}>{l}</option>{/each}
             </select>
           </label>
           <label class="field">
-            <span class="label">진행률 {dProgress}%</span>
+            <span class="label">{tr('진행률 {n}%', { n: dProgress })}</span>
             <input
               class="range"
               type="range"
@@ -478,14 +489,14 @@
       {#if item.kind !== 'task'}
         <!-- A task's 상태 above is this same value. -->
         <div class="field">
-          <span class="label">진행 상태 <span class="faint">(보드 · 태그와 별개)</span></span>
+          <span class="label">{tr('진행 상태')} <span class="faint">{tr('(보드 · 태그와 별개)')}</span></span>
           <WorkStateControl variant="seg" value={item.work_state} onchange={(work_state) => patch({ work_state })} />
         </div>
       {/if}
 
       {#if item.kind === 'entry'}
         <label class="field">
-          <span class="label">세션 기록</span>
+          <span class="label">{tr('세션 기록')}</span>
           <select class="select" value={item.status ?? 'final'} onchange={(e) => patch({ status: e.currentTarget.value })}>
             {#each Object.entries(ENTRY_STATUS_LABEL) as [v, l] (v)}<option value={v}>{l}</option>{/each}
           </select>
@@ -493,7 +504,7 @@
       {/if}
 
       <label class="field">
-        <span class="label">프로젝트</span>
+        <span class="label">{tr('프로젝트')}</span>
         <input
           class="input"
           list="ws-projects"
@@ -501,7 +512,7 @@
           bind:this={elProject}
           onblur={commitProject}
           onkeydown={blurOnEnter}
-          placeholder="없음"
+          placeholder={tr('없음')}
           autocomplete="off"
         />
         <datalist id="ws-projects">
@@ -510,63 +521,63 @@
       </label>
 
       <div class="field">
-        <label class="label" for="prop-tags">태그</label>
+        <label class="label" for="prop-tags">{tr('태그')}</label>
         <TagInput id="prop-tags" value={item.tags} onchange={(tags) => patch({ tags })} />
       </div>
 
       {#if item.kind === 'entry'}
         <label class="field">
-          <span class="label">연결 태스크</span>
+          <span class="label">{tr('연결 태스크')}</span>
           <select class="select" value={loggedTask} onchange={(e) => setLoggedTask(e.currentTarget.value)} disabled={tasks === null}>
-            <option value="">없음</option>
-            {#each tasks ?? [] as t (t.id)}<option value={t.id}>{t.title || '(제목 없음)'}</option>{/each}
+            <option value="">{tr('없음')}</option>
+            {#each tasks ?? [] as t (t.id)}<option value={t.id}>{t.title || tr('(제목 없음)')}</option>{/each}
           </select>
-          <span class="hint">연결하면 간트의 태스크 줄에 이 세션과 실제 시간이 보입니다.</span>
+          <span class="hint">{tr('연결하면 간트의 태스크 줄에 이 세션과 실제 시간이 보입니다.')}</span>
         </label>
       {/if}
 
       {#if item.kind === 'block'}
         <label class="field">
-          <span class="label">연결 태스크</span>
+          <span class="label">{tr('연결 태스크')}</span>
           <select
             class="select"
             value={item.parent_id ?? ''}
             onchange={(e) => patch({ parent_id: e.currentTarget.value || null })}
             disabled={tasks === null}
           >
-            <option value="">없음</option>
-            {#each tasks ?? [] as t (t.id)}<option value={t.id}>{t.title || '(제목 없음)'}</option>{/each}
+            <option value="">{tr('없음')}</option>
+            {#each tasks ?? [] as t (t.id)}<option value={t.id}>{t.title || tr('(제목 없음)')}</option>{/each}
           </select>
         </label>
       {/if}
 
       {#if item.kind === 'task'}
         <label class="field">
-          <span class="label">상위 태스크</span>
+          <span class="label">{tr('상위 태스크')}</span>
           <select
             class="select"
             value={item.parent_id ?? ''}
             onchange={(e) => patch({ parent_id: e.currentTarget.value || null })}
             disabled={tasks === null}
           >
-            <option value="">없음 (최상위)</option>
+            <option value="">{tr('없음 (최상위)')}</option>
             {#each (tasks ?? []).filter((t) => t.id !== item.id) as t (t.id)}
-              <option value={t.id}>{t.title || '(제목 없음)'}</option>
+              <option value={t.id}>{t.title || tr('(제목 없음)')}</option>
             {/each}
           </select>
         </label>
 
         <div class="field">
-          <span class="label">선행 태스크 <span class="faint">(끝나야 이 태스크를 시작)</span></span>
+          <span class="label">{tr('선행 태스크')} <span class="faint">{tr('(끝나야 이 태스크를 시작)')}</span></span>
           {#if deps.length === 0}
-            <span class="hint">없음</span>
+            <span class="hint">{tr('없음')}</span>
           {:else}
             <ul class="deps">
               {#each deps as d (d)}
                 <li>
                   <Icon name="link" size={12} />
                   <span class="grow">{taskTitle(d)}</span>
-                  <button class="btn ghost icon small" onclick={() => removeDep(d)} aria-label={`선행 태스크 ${taskTitle(d)} 연결 끊기`}>
+                  <button class="btn ghost icon small" onclick={() => removeDep(d)} aria-label={tr('선행 태스크 {title} 연결 끊기', { title: taskTitle(d) })}>
                     <Icon name="close" size={12} />
                   </button>
                 </li>
@@ -574,13 +585,13 @@
             </ul>
           {/if}
           <div class="row">
-            <select class="select" bind:value={newDep} aria-label="선행 태스크 추가" disabled={tasks === null}>
-              <option value="">선행 태스크 고르기…</option>
+            <select class="select" bind:value={newDep} aria-label={tr('선행 태스크 추가')} disabled={tasks === null}>
+              <option value="">{tr('선행 태스크 고르기…')}</option>
               {#each (tasks ?? []).filter((t) => t.id !== item.id && !deps.includes(t.id)) as t (t.id)}
-                <option value={t.id}>{t.title || '(제목 없음)'}</option>
+                <option value={t.id}>{t.title || tr('(제목 없음)')}</option>
               {/each}
             </select>
-            <button class="btn" onclick={addDep} disabled={!newDep}>추가</button>
+            <button class="btn" onclick={addDep} disabled={!newDep}>{tr('추가')}</button>
           </div>
         </div>
       {/if}
@@ -590,11 +601,11 @@
       {#if item.kind === 'task' && ganttTask}
         <section class="actual">
           <div class="row">
-            <span class="label">실제 작업</span>
+            <span class="label">{tr('실제 작업')}</span>
             <span class="badge auto">{fmtMinutes(ganttTask.actual_minutes)}</span>
           </div>
           {#if ganttTask.entries.length === 0}
-            <span class="hint">연결된 세션이 없습니다. 일지 칸의 속성에서 이 태스크를 연결하세요.</span>
+            <span class="hint">{tr('연결된 세션이 없습니다. 일지 칸의 속성에서 이 태스크를 연결하세요.')}</span>
           {:else}
             <ul class="sessions">
               {#each ganttTask.entries as e (e.id)}
@@ -602,9 +613,9 @@
                   <a
                     class="mono"
                     href={e.local_date ? `/journal/${e.local_date}?item=${encodeURIComponent(e.id)}` : '/journal'}
-                    >{fmtDateTime(e.start_at, zone) || '일지'}</a
+                    >{fmtDateTime(e.start_at, zone) || tr('일지')}</a
                   >
-                  <span class="grow">{e.title || '(제목 없음)'}</span>
+                  <span class="grow">{e.title || tr('(제목 없음)')}</span>
                   <span class="muted">{fmtMinutes(e.active_minutes)}</span>
                 </li>
               {/each}
@@ -615,24 +626,24 @@
 
       <dl class="stamps">
         {#if hasTime && item.start_at}
-          <div><dt>시간</dt><dd class="mono">{fmtDateTime(item.start_at, zone)} {item.end_at ? `→ ${fmtTimeRange(null, item.end_at, zone)}` : ''}</dd></div>
+          <div><dt>{tr('시간')}</dt><dd class="mono">{fmtDateTime(item.start_at, zone)} {item.end_at ? `→ ${fmtTimeRange(null, item.end_at, zone)}` : ''}</dd></div>
         {/if}
-        <div><dt>만든 때</dt><dd class="mono">{fmtDateTime(item.created_at, zone)}</dd></div>
-        <div><dt>고친 때</dt><dd class="mono">{fmtDateTime(item.updated_at, zone)}</dd></div>
+        <div><dt>{tr('만든 때')}</dt><dd class="mono">{fmtDateTime(item.created_at, zone)}</dd></div>
+        <div><dt>{tr('고친 때')}</dt><dd class="mono">{fmtDateTime(item.updated_at, zone)}</dd></div>
       </dl>
 
       <div class="row wrap actions">
         {#if item.kind !== 'day' && router.route.name !== VIEW_OF[item.kind].route}
-          <a class="btn" href={itemHref(item)}><Icon name="open" size={13} />{VIEW_OF[item.kind].label}에서 열기</a>
+          <a class="btn" href={itemHref(item)}><Icon name="open" size={13} />{OPEN_IN[item.kind]}</a>
         {/if}
-        <button class="btn" onclick={() => (showRevisions = true)}><Icon name="history" size={13} />이력</button>
+        <button class="btn" onclick={() => (showRevisions = true)}><Icon name="history" size={13} />{tr('이력')}</button>
         <span class="spacer"></span>
         {#if confirmDelete}
-          <span class="muted small">삭제할까요?</span>
-          <button class="btn danger" onclick={remove}>삭제</button>
-          <button class="btn ghost" onclick={() => (confirmDelete = false)}>취소</button>
+          <span class="muted small">{tr('삭제할까요?')}</span>
+          <button class="btn danger" onclick={remove}>{tr('삭제')}</button>
+          <button class="btn ghost" onclick={() => (confirmDelete = false)}>{tr('취소')}</button>
         {:else}
-          <button class="btn ghost danger" onclick={() => (confirmDelete = true)}><Icon name="trash" size={13} />삭제</button>
+          <button class="btn ghost danger" onclick={() => (confirmDelete = true)}><Icon name="trash" size={13} />{tr('삭제')}</button>
         {/if}
       </div>
     </div>
@@ -647,7 +658,7 @@
       if (detail) detail.item = restored;
       syncDrafts(restored);
       onchange?.(restored);
-      toast('이전 상태로 복원했습니다.');
+      toast(tr('이전 상태로 복원했습니다.'));
     }}
   />
 {/if}
