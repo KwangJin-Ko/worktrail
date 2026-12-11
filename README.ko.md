@@ -1,6 +1,8 @@
-# kjko's workspace
+# worktrail
 
 [English](README.md) | **한국어**
+
+프로그램과 화면의 이름은 아직 **kjko's workspace** 입니다(실행 파일 `kjko-workspace`).
 
 혼자 쓰는 노트·업무 관리 도구입니다. 내 서버(PC, 홈 서버, VPS)에 프로그램 하나를 띄워 두고 브라우저로 씁니다.
 Claude Code로 한 작업이 업무일지에 자동으로 쌓입니다.
@@ -31,8 +33,8 @@ Claude Code로 한 작업이 업무일지에 자동으로 쌓입니다.
 필요한 것: Linux, Rust(cargo)와 C 컴파일러, Node.js(npm). macOS와 Windows에서 서버를 돌리는 것은 확인하지 못했습니다.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git
-cd REPO
+git clone https://github.com/KwangJin-Ko/worktrail.git
+cd worktrail
 (cd web && npm ci && npm run build)      # 웹 화면: web/dist
 cargo build --release -p workspace-server   # 서버: target/release/kjko-workspace
 ```
@@ -149,7 +151,7 @@ kjko-workspace token new --name 내노트북
 Claude Code 안에서:
 
 ```
-/plugin marketplace add OWNER/REPO
+/plugin marketplace add KwangJin-Ko/worktrail
 /plugin install kjko-workspace-journal@kjko-workspace
 ```
 
@@ -161,7 +163,7 @@ Claude Code 안에서:
 셸에서 하려면:
 
 ```bash
-claude plugin marketplace add OWNER/REPO
+claude plugin marketplace add KwangJin-Ko/worktrail
 claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
 read -rs KJKO_TOKEN && printf '{"server_token":"%s"}' "$KJKO_TOKEN" | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; unset KJKO_TOKEN
 ```

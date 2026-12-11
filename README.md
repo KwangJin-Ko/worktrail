@@ -1,6 +1,8 @@
-# kjko's workspace
+# worktrail
 
 **English** | [한국어](README.ko.md)
+
+The program and its screens are still named **kjko's workspace** (binary `kjko-workspace`).
 
 A self-hosted notes and work-tracking tool for one person. Run one program on your own server (a PC, a home
 server, a VPS) and use it from a browser. Work done with Claude Code is added to the work journal by itself.
@@ -33,8 +35,8 @@ There is one account. The data is one SQLite file plus a folder of attachments. 
 You need Linux, Rust (cargo) with a C compiler, and Node.js (npm). Running the server on macOS or Windows has not been tried.
 
 ```bash
-git clone https://github.com/OWNER/REPO.git
-cd REPO
+git clone https://github.com/KwangJin-Ko/worktrail.git
+cd worktrail
 (cd web && npm ci && npm run build)         # web UI: web/dist
 cargo build --release -p workspace-server   # server: target/release/kjko-workspace
 ```
@@ -151,7 +153,7 @@ kjko-workspace token new --name my-laptop
 Inside Claude Code:
 
 ```
-/plugin marketplace add OWNER/REPO
+/plugin marketplace add KwangJin-Ko/worktrail
 /plugin install kjko-workspace-journal@kjko-workspace
 ```
 
@@ -163,7 +165,7 @@ The install asks for two values.
 From a shell:
 
 ```bash
-claude plugin marketplace add OWNER/REPO
+claude plugin marketplace add KwangJin-Ko/worktrail
 claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
 read -rs KJKO_TOKEN && printf '{"server_token":"%s"}' "$KJKO_TOKEN" | claude plugin configure kjko-workspace-journal@kjko-workspace --values-stdin; unset KJKO_TOKEN
 ```

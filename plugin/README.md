@@ -43,15 +43,15 @@ Claude Code(Claude 앱의 Code 탭, 터미널의 `claude`)로 한 작업을 kjko
 
 ## 설치 (나) 터미널
 
-GitHub 저장소를 마켓플레이스로 추가합니다(`OWNER/REPO` 는 이 저장소). 저장소를 받아 둔 PC 에서는 그 폴더의
+GitHub 저장소를 마켓플레이스로 추가합니다(`KwangJin-Ko/worktrail` 는 이 저장소). 저장소를 받아 둔 PC 에서는 그 폴더의
 경로를, 저장소 없이 쓰려면 `dist/kjko-workspace-journal-marketplace.zip` 을 푼 폴더의 경로를 대신 적어도 됩니다.
 
 ```bash
-claude plugin marketplace add OWNER/REPO          # 또는 /경로/저장소, /경로/plugin
+claude plugin marketplace add KwangJin-Ko/worktrail          # 또는 /경로/저장소, /경로/plugin
 claude plugin install kjko-workspace-journal@kjko-workspace --config server_url=https://workspace.example.com
 ```
 
-Claude Code 안에서는 `/plugin marketplace add OWNER/REPO` 와 `/plugin install kjko-workspace-journal@kjko-workspace` 입니다.
+Claude Code 안에서는 `/plugin marketplace add KwangJin-Ko/worktrail` 와 `/plugin install kjko-workspace-journal@kjko-workspace` 입니다.
 
 토큰은 명령줄에 쓰지 않고 표준입력으로 넣습니다(명령 기록과 프로세스 목록에 남지 않도록).
 
