@@ -385,8 +385,7 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
         case 'quote-note':
         case 'quote-caution':
         case 'quote-warning':
-        case 'quote-slack':
-        case 'quote-mail':
+        case 'quote-message':
           commands.call(wrapInBlockquoteCommand.key);
           setQuoteKind(view, quoteKind(id.slice(6)));
           break;

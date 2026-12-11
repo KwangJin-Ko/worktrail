@@ -1,5 +1,5 @@
-// Quotes of several kinds in the editor: plain, notice, caution, warning, and a message from
-// Slack or a mail (for text pasted from there). The kind is an attribute
+// Quotes of several kinds in the editor: plain, notice, caution, warning, and a conversation
+// or message drawn as speech bubbles (one for each paragraph). The kind is an attribute
 // of the quote; in Markdown it is the first line "[!NOTE]" (see lib/quote-kinds.ts). While the
 // caret is in a quote, a small row of buttons at its top right changes the kind.
 import { isKorean } from '../i18n';
@@ -11,8 +11,8 @@ import { QUOTE_KINDS, QUOTE_MARKER, quoteKind, splitQuoteMarker, type QuoteKind 
 
 // One word each, read as a name of the kind (not the shared "일반"/"경고" of other screens).
 export const QUOTE_LABEL: Record<QuoteKind | '', string> = isKorean
-  ? { '': '일반', note: '노티', caution: '주의', warning: '경고', slack: '슬랙', mail: '메일' }
-  : { '': 'Plain', note: 'Note', caution: 'Caution', warning: 'Warning', slack: 'Slack', mail: 'Mail' };
+  ? { '': '일반', note: '노티', caution: '주의', warning: '경고', message: '메시지' }
+  : { '': 'Plain', note: 'Note', caution: 'Caution', warning: 'Warning', message: 'Message' };
 
 interface MdNode {
   type: string;

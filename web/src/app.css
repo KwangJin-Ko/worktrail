@@ -770,25 +770,40 @@ kbd {
   --q-soft: var(--fail-soft);
   --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5.400 1.800h5.200l3.600 3.600v5.200l-3.600 3.600H5.400l-3.600-3.600V5.400zM8 4.800v3.800M8 11v.2'/%3E%3C/svg%3E");
 }
-/* A message brought in from Slack or a mail: a card, its first line (who and when) in bold. */
-.md blockquote[data-kind="slack"],
-.md blockquote[data-kind="mail"] {
-  --q: var(--border-strong);
-  --q-mark: var(--text-2);
-  --q-soft: var(--surface-2);
-  border: 1px solid var(--border);
-  border-left: 3px solid var(--q);
+/* A conversation or a message wrapped as speech bubbles: one bubble for each paragraph (or list,
+   or code block), its first line (who and when) set apart. No bar and no icon of the quote. */
+.md blockquote[data-kind="message"] {
+  padding: 2px 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
 }
-/* In a chat each paragraph is one message and starts with its sender; a mail has one such line. */
-.md blockquote[data-kind="slack"] > p::first-line,
-.md blockquote[data-kind="mail"] > p:first-of-type::first-line {
+.md blockquote[data-kind="message"]::before {
+  content: none;
+}
+.md blockquote[data-kind="message"] > :is(p, ul, ol, pre, table, blockquote) {
+  width: fit-content;
+  max-width: min(100%, 620px);
+  margin: 0 0 6px;
+  padding: 7px 12px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px 14px 14px 14px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.md blockquote[data-kind="message"] > :is(ul, ol) {
+  padding-left: 30px;
+}
+.md blockquote[data-kind="message"] > p::first-line {
+  color: var(--text-2);
+  font-size: 0.86em;
   font-weight: 700;
 }
-.md blockquote[data-kind="slack"] {
-  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 3h11v8H7l-3 2.500V11H2.500zM5.300 6h5.400M5.300 8.200h3.400'/%3E%3C/svg%3E");
-}
-.md blockquote[data-kind="mail"] {
-  --q-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3.500h12v9H2zM2.300 4l5.700 4.600L13.700 4'/%3E%3C/svg%3E");
+/* A bubble of one line has no line for the sender: it is the message itself. */
+.md blockquote[data-kind="message"] > p:not(:has(br))::first-line {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
 }
 .md hr {
   margin: 14px 0;

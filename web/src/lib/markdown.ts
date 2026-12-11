@@ -58,7 +58,7 @@ md.renderer.rules.image = (tokens, idx, options, env, self) => {
   return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="${md.utils.escapeHtml(tr('외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.'))}">${label}</a>`;
 };
 
-// A quote whose first line is "[!NOTE]", "[!CAUTION]", "[!WARNING]", "[!SLACK]" or "[!MAIL]" is a quote of that kind:
+// A quote whose first line is "[!NOTE]", "[!CAUTION]", "[!WARNING]" or "[!MESSAGE]" is a quote of that kind:
 // the line is taken away and the quote is marked (drawn with its icon and color by the style sheet).
 md.core.ruler.after('block', 'quote_kinds', (state) => {
   const tokens = state.tokens;
