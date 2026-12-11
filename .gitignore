@@ -1,0 +1,25 @@
+/target
+/data
+/dist
+/web/node_modules
+/web/dist
+*.db
+*.db-wal
+*.db-shm
+.env
+*.key
+
+# Local build settings (server address of this installation)
+/scripts/local.env
+
+# Built collector program of the native plugin (scripts/install-plugin.sh makes it)
+/plugin-native/bin/kjko-workspace-hook
+
+# Working notes and reviews that are not part of the project
+/docs/review
+/docs/superpowers
+/docs/2026-12-11-*.md
+
+# Screenshots: only the ones the README shows are kept
+/docs/screenshots/*
+!/docs/screenshots/sample-gantt-aligned.png

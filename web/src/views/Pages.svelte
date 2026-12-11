@@ -1,0 +1,1260 @@
+<script lang="ts">
+  import { APP_NAME } from '../lib/brand';
+  // 문서: page tree + the body edited in its rendered form (EditorPane), with debounced autosave (If-Match).
+  import { untrack } from 'svelte';
+  import { ApiError, api, errorText } from '../lib/api';
+  import type { Item, ItemLite } from '../lib/types';
+  import { fmtTime, fromWall, toIsoUtc, toWall, wallDateStr } from '../lib/time';
+  import { codeOf, codeTagOf, itemHref, ownCodePart } from '../lib/labels';
+  import { emojiInput } from '../lib/emoji-input';
+  import { ancestorIds, buildTree, canMove, dropZone, flattenTree, siblingsOf, subtreeIds } from '../lib/tree';
+  import { planDrop } from '../lib/board';
+  import { scrollToHeading } from '../lib/heading-links';
+  import { navigate, router } from '../lib/router.svelte';
+  import { toast, toastError, tz } from '../lib/stores.svelte';
+  import EditorPane from '../components/EditorPane.svelte';
+  import Icon from '../components/Icon.svelte';
+  import PropertiesPanel from '../components/PropertiesPanel.svelte';
+  import WorkStateControl from '../components/WorkStateControl.svelte';
+  import RevisionsDialog from '../components/RevisionsDialog.svelte';
+  import StateBox from '../components/StateBox.svelte';
+  import TagInput from '../components/TagInput.svelte';
+
+  const SAVE_DELAY_MS = 900;
+  const EXPANDED_KEY = 'kjko-workspace.pages.expanded';
+  const STASH_PREFIX = 'kjko-workspace.pages.draft.';
+  const norm = (s: string) => s.normalize('NFC');
+
+  // The tree is the light list (no bodies); the body of the open page is fetched on its own.
+  let pages = $state<ItemLite[] | null>(null);
+  let loadError = $state<unknown>(null);
+  const storedExpanded = readExpanded();
+  let expanded = $state<Set<string>>(storedExpanded ?? new Set());
+  let renamingId = $state<string | null>(null);
+  let renameText = $state('');
+  let dragId = $state<string | null>(null);
+  let dropTarget = $state<string | null | undefined>(undefined); // undefined = none, null = root
+  let dropWhere = $state<'before' | 'after' | 'inside'>('inside');
+  let showHistory = $state(false);
+  let creating = $state(false);
+  let focusTitleFor = $state<string | null>(null);
+
+  // ---- editing state of the open page ----
+  let editId = $state<string | null>(null);
+  let draftTitle = $state('');
+  let draftBody = $state('');
+  // Body of the open page: 'loading' until GET /items/{id} answered; the editor is shown only when 'ready'.
+  let bodyState = $state<'loading' | 'ready' | 'error'>('loading');
+  let bodyError = $state<unknown>(null);
+  // What the server has as far as we know; "dirty" is measured against this, not against the list.
+  let baseTitle = '';
+  let baseBody = '';
+  let saveState = $state<'saved' | 'dirty' | 'saving' | 'error' | 'conflict'>('saved');
+  let saveError = $state('');
+  let savedAt = $state<string | null>(null);
+  let conflict = $state<Item | null>(null);
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let inFlight = false;
+  let flightDone: Promise<void> = Promise.resolve();
+  let titleEl: HTMLInputElement | undefined = $state();
+  let editorRef = $state<{ flush: () => void } | null>(null);
+  // Edits of this page that could not be saved earlier (conflict, server unreachable, tab closed).
+  let recovered = $state<Stash | null>(null);
+
+  const currentId = $derived(router.route.param);
+  const wantedTitle = $derived(router.route.query.get('title'));
+  const wantedHeading = $derived(router.route.query.get('h'));
+  /** The wanted title for which neither a document nor a number was found. */
+  let codeMiss = $state<string | null>(null);
+  const current = $derived(pages?.find((p) => p.id === currentId) ?? null);
+  const tree = $derived(buildTree(pages ?? []));
+  const rows = $derived(flattenTree(tree, expanded));
+  // What a [[link]] may name: a title or a document number.
+  const knownTitles = $derived(new Set((pages ?? []).flatMap((p) => (codeOf(p) ? [p.title, codeOf(p)] : [p.title]))));
+  const parentOptions = $derived.by(() => {
+    if (!current || !pages) return [];
+    const blocked = subtreeIds(pages, current.id);
+    return flattenTree(tree, new Set(pages.map((p) => p.id))).filter((n) => !blocked.has(n.item.id));
+  });
+
+  function readExpanded(): Set<string> | null {
+    try {
+      const raw = localStorage.getItem(EXPANDED_KEY);
+      if (raw) return new Set(JSON.parse(raw) as string[]);
+    } catch {
+      /* storage unavailable or malformed */
+    }
+    return null;
+  }
+
+  // ---- unsaved drafts are never dropped silently ----
+  // When a page is left (or the tab closes) with edits that are not on the server, they are kept
+  // here per page id and offered back when the page is opened again. A successful save removes them.
+  interface Stash {
+    title?: string;
+    body_md?: string;
+    at: string;
+  }
+  const memoryStash = new Map<string, Stash>();
+  function stashDraft(id: string, patch: { title?: string; body_md?: string }): void {
+    const entry: Stash = { ...patch, at: new Date().toISOString() };
+    memoryStash.set(id, entry);
+    try {
+      localStorage.setItem(STASH_PREFIX + id, JSON.stringify(entry));
+    } catch {
+      /* storage unavailable: the copy in memory still covers this visit */
+    }
+  }
+  function readStash(id: string): Stash | null {
+    const inMemory = memoryStash.get(id);
+    if (inMemory) return inMemory;
+    try {
+      const raw = localStorage.getItem(STASH_PREFIX + id);
+      if (raw) return JSON.parse(raw) as Stash;
+    } catch {
+      /* storage unavailable or malformed */
+    }
+    return null;
+  }
+  function clearStash(id: string): void {
+    memoryStash.delete(id);
+    try {
+      localStorage.removeItem(STASH_PREFIX + id);
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  function setExpanded(next: Set<string>): void {
+    expanded = next;
+    try {
+      localStorage.setItem(EXPANDED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* storage unavailable */
+    }
+  }
+  function toggle(id: string): void {
+    const next = new Set(expanded);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setExpanded(next);
+  }
+
+  async function load(): Promise<void> {
+    loadError = null;
+    try {
+      const list = await api.listItemsLite({ kind: 'page' });
+      // First visit: show the first level of the tree instead of one collapsed row.
+      if (pages === null && storedExpanded === null && expanded.size === 0) {
+        expanded = new Set(list.filter((p) => !p.parent_id).map((p) => p.id));
+      }
+      pages = list;
+    } catch (e) {
+      loadError = e;
+    }
+  }
+  $effect(() => {
+    void load();
+  });
+
+  $effect(() => {
+    document.title = current ? `${current.title || '제목 없는 문서'} · 문서 · ${APP_NAME}` : `문서 · ${APP_NAME}`;
+  });
+
+  // [[wiki link]] target: /pages?title=... resolves to the page with that title.
+  $effect(() => {
+    if (!pages || !wantedTitle || currentId) return;
+    const hit = pages.find((p) => p.title === wantedTitle) ?? pages.find((p) => codeOf(p) === wantedTitle);
+    if (hit) return navigate(`/pages/${encodeURIComponent(hit.id)}${wantedHeading ? `?h=${encodeURIComponent(wantedHeading)}` : ''}`, { replace: true });
+    // Not a document: a number of something else, such as CC-12 (a Claude Code session).
+    const wanted = wantedTitle;
+    let gone = false;
+    codeMiss = null;
+    api.listItemsLite({ code: wanted }).then(
+      (found) => {
+        if (gone) return;
+        const last = found.filter((i) => i.kind !== 'page').sort((a, b) => (b.start_at ?? '').localeCompare(a.start_at ?? ''))[0];
+        if (last) navigate(itemHref(last), { replace: true });
+        else codeMiss = wanted;
+      },
+      () => !gone && (codeMiss = wanted),
+    );
+    return () => {
+      gone = true;
+    };
+  });
+
+  // The documents tab opens on the first document of the tree.
+  $effect(() => {
+    if (!pages || currentId || wantedTitle || pages.length === 0) return;
+    const first = rows[0]?.item;
+    if (first) navigate(`/pages/${encodeURIComponent(first.id)}`, { replace: true });
+  });
+
+  // [[문서#제목]]: once the body is on screen, go to that heading and drop it from the address
+  // (so the same link works again). The editor loads lazily: try for a few seconds.
+  let docEl: HTMLElement | undefined = $state();
+  $effect(() => {
+    const heading = wantedHeading;
+    const id = currentId;
+    if (!heading || !id || editId !== id || bodyState !== 'ready' || !docEl) return;
+    const root = docEl;
+    let tries = 0;
+    const timer = setInterval(() => {
+      tries += 1;
+      const done = scrollToHeading(root, heading);
+      if (done || tries > 30) {
+        clearInterval(timer);
+        if (!done) toast(`‘${heading}’ 제목 줄을 찾지 못했습니다.`);
+        navigate(`/pages/${encodeURIComponent(id)}`, { replace: true });
+      }
+    }, 100);
+    return () => clearInterval(timer);
+  });
+
+  // Switch the drafts when another page is opened; flush the previous page first.
+  $effect(() => {
+    const id = currentId;
+    const loaded = pages !== null;
+    untrack(() => {
+      if (!loaded || editId === id) return;
+      flush();
+      const page = pages?.find((p) => p.id === id) ?? null;
+      editId = page ? page.id : null;
+      draftTitle = page?.title ?? '';
+      draftBody = '';
+      baseTitle = norm(draftTitle);
+      baseBody = '';
+      bodyState = 'loading';
+      bodyError = null;
+      recovered = null;
+      if (page) void loadBody(page.id);
+      saveState = 'saved';
+      saveError = '';
+      savedAt = null;
+      conflict = null;
+      if (page) {
+        // Make sure the open page is visible in the tree.
+        const next = new Set(expanded);
+        for (const a of ancestorIds(pages ?? [], page.id)) next.add(a);
+        if (next.size !== expanded.size) setExpanded(next);
+      }
+    });
+  });
+
+  /** Fetch the body of the page that was just opened. The title can already be edited meanwhile. */
+  async function loadBody(id: string): Promise<void> {
+    bodyState = 'loading';
+    bodyError = null;
+    try {
+      const { item } = await api.getItem(id);
+      if (editId !== id) return;
+      // A title typed while loading stays in the draft. Do not step back behind a save that
+      // finished while this GET was on its way.
+      const known = pages?.find((p) => p.id === id);
+      if (!known || Date.parse(item.updated_at) >= Date.parse(known.updated_at)) replacePage(item);
+      draftBody = item.body_md;
+      baseBody = norm(item.body_md);
+      bodyState = 'ready';
+      offerStash(id);
+    } catch (e) {
+      if (editId !== id) return;
+      bodyError = e;
+      bodyState = 'error';
+    }
+  }
+  /** Show the kept draft of this page if it still differs from what the server has. */
+  function offerStash(id: string): void {
+    const kept = readStash(id);
+    if (!kept) return;
+    const differs =
+      (kept.body_md !== undefined && norm(kept.body_md) !== baseBody) ||
+      (kept.title !== undefined && norm(kept.title) !== baseTitle);
+    if (differs) recovered = kept;
+    else clearStash(id);
+  }
+  function restoreStash(): void {
+    if (!recovered) return;
+    if (recovered.title !== undefined) draftTitle = recovered.title;
+    if (recovered.body_md !== undefined) draftBody = recovered.body_md;
+    recovered = null;
+    // The copy stays until the save went through.
+    onEdit();
+  }
+  function discardStash(): void {
+    if (editId) clearStash(editId);
+    recovered = null;
+  }
+  function toLite(item: Item | ItemLite): ItemLite {
+    const { body_md: _body, facts: _facts, ...lite } = item as Item;
+    return lite;
+  }
+  /** The fields that differ from what the server has, or null when nothing does. */
+  function pendingPatch(): { title?: string; body_md?: string } | null {
+    const title = norm(draftTitle);
+    const body = norm(draftBody);
+    const patch: { title?: string; body_md?: string } = {};
+    if (title !== baseTitle) patch.title = title;
+    // Never send a body before it was loaded: the draft is still empty then.
+    if (bodyState === 'ready' && body !== baseBody) patch.body_md = body;
+    return Object.keys(patch).length > 0 ? patch : null;
+  }
+  function isDirty(): boolean {
+    return pendingPatch() !== null;
+  }
+
+  function replacePage(item: Item | ItemLite): void {
+    if (!pages) return;
+    const updated = toLite(item);
+    const i = pages.findIndex((p) => p.id === updated.id);
+    if (updated.deleted_at) {
+      if (i >= 0) pages.splice(i, 1);
+    } else if (i >= 0) pages[i] = updated;
+    else pages.push(updated);
+  }
+
+  function onEdit(): void {
+    if (saveState !== 'conflict') saveState = 'dirty';
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void save(), SAVE_DELAY_MS);
+  }
+
+  /** Save the open page now. `overwrite` uses the conflicting server version as the If-Match base. */
+  async function save(overwrite = false): Promise<void> {
+    editorRef?.flush();
+    clearTimeout(saveTimer);
+    const id = editId;
+    const page = pages?.find((p) => p.id === id);
+    if (!id || !page) return;
+    if (inFlight) {
+      // A save is running; try again right after it so the newest text is not left behind.
+      saveTimer = setTimeout(() => void save(overwrite), 200);
+      return;
+    }
+    if (saveState === 'conflict' && !overwrite) return;
+    const patch = pendingPatch();
+    if (!patch) {
+      if (saveState !== 'conflict') saveState = 'saved';
+      return;
+    }
+    inFlight = true;
+    saveState = 'saving';
+    let done: () => void = () => {};
+    flightDone = new Promise<void>((resolve) => (done = resolve));
+    try {
+      const updated = await api.patchItem(id, patch, overwrite && conflict ? conflict.updated_at : page.updated_at);
+      replacePage(updated);
+      clearStash(id);
+      if (editId === id) {
+        recovered = null;
+        if (patch.title !== undefined) baseTitle = patch.title;
+        if (patch.body_md !== undefined) baseBody = patch.body_md;
+        conflict = null;
+        savedAt = updated.updated_at;
+        saveState = isDirty() ? 'dirty' : 'saved';
+        if (saveState === 'dirty') onEdit();
+      }
+    } catch (e) {
+      if (editId !== id) {
+        toastError(e, '이전 문서를 저장하지 못했습니다.');
+      } else if (e instanceof ApiError && e.code === 'conflict' && e.current) {
+        conflict = e.current;
+        saveState = 'conflict';
+      } else {
+        saveState = 'error';
+        saveError = errorText(e);
+      }
+    } finally {
+      inFlight = false;
+      done();
+    }
+  }
+
+  /**
+   * Fire-and-forget save of pending edits (used when leaving a page). Waits for a running save first.
+   * Until the server has the text it is kept as a stash, so a conflict or a dropped connection at
+   * this moment cannot lose it.
+   */
+  function flush(): void {
+    editorRef?.flush();
+    clearTimeout(saveTimer);
+    const id = editId;
+    const patch = pendingPatch();
+    if (!id || !patch) return;
+    const name = norm(draftTitle) || '제목 없는 문서';
+    stashDraft(id, patch);
+    if (saveState === 'conflict') {
+      toast(`‘${name}’ 의 수정은 충돌 때문에 저장되지 않았습니다. 내용은 보관해 두었고, 그 문서를 다시 열면 되살릴 수 있습니다.`, 'error');
+      return;
+    }
+    void flightDone.then(() => {
+      const page = pages?.find((p) => p.id === id);
+      if (!page) return;
+      api.patchItem(id, patch, page.updated_at).then(
+        (updated) => {
+          replacePage(updated);
+          clearStash(id);
+          if (editId === id) {
+            // The owner came back before this save had finished: the body loaded meanwhile may be the old one.
+            recovered = null;
+            if (bodyState === 'ready' && !isDirty()) {
+              draftTitle = updated.title;
+              draftBody = updated.body_md;
+              baseTitle = norm(draftTitle);
+              baseBody = norm(draftBody);
+            }
+          }
+        },
+        (e) => {
+          toastError(e, `‘${name}’ 저장 실패. 수정한 내용은 보관해 두었고, 그 문서를 다시 열면 되살릴 수 있습니다.`);
+          if (editId === id && bodyState === 'ready') offerStash(id);
+        },
+      );
+    });
+  }
+
+  // Leaving the view (another route) also flushes.
+  $effect(() => () => untrack(flush));
+
+  function takeServerVersion(): void {
+    if (!conflict) return;
+    replacePage(conflict);
+    clearStash(conflict.id);
+    recovered = null;
+    draftTitle = conflict.title;
+    draftBody = conflict.body_md;
+    baseTitle = norm(draftTitle);
+    baseBody = norm(draftBody);
+    bodyState = 'ready';
+    conflict = null;
+    saveState = 'saved';
+  }
+
+  async function createPage(parentId: string | null, title = '제목 없는 문서'): Promise<void> {
+    if (creating) return;
+    creating = true;
+    try {
+      const created = await api.createItem({ kind: 'page', title, body_md: '', parent_id: parentId });
+      replacePage(created);
+      if (parentId) setExpanded(new Set([...expanded, parentId]));
+      focusTitleFor = created.id;
+      navigate(`/pages/${encodeURIComponent(created.id)}`);
+    } catch (e) {
+      toastError(e, '문서를 만들지 못했습니다.');
+    } finally {
+      creating = false;
+    }
+  }
+
+  function startRename(page: ItemLite): void {
+    renamingId = page.id;
+    renameText = page.title;
+  }
+
+  async function commitRename(): Promise<void> {
+    const id = renamingId;
+    const page = pages?.find((p) => p.id === id);
+    renamingId = null;
+    if (!id || !page) return;
+    const title = norm(renameText.trim());
+    if (title === page.title) return;
+    if (id === editId) {
+      // The open page saves its title through the normal autosave path.
+      draftTitle = title;
+      void save();
+      return;
+    }
+    try {
+      replacePage(await api.patchItem(id, { title }, page.updated_at));
+    } catch (e) {
+      toastError(e, '이름을 바꾸지 못했습니다.');
+    }
+  }
+
+  async function movePage(id: string, parentId: string | null): Promise<void> {
+    const page = pages?.find((p) => p.id === id);
+    if (!pages || !page || page.parent_id === parentId) return;
+    if (!canMove(pages, id, parentId)) {
+      toast('문서를 자기 자신이나 하위 문서 아래로 옮길 수 없습니다.', 'error');
+      return;
+    }
+    try {
+      // parent_id only, so a pending body edit of the open page is not sent with a stale base.
+      const updated = await api.patchItem(id, { parent_id: parentId });
+      replacePage(updated);
+      void refreshCodes();
+      if (parentId) setExpanded(new Set([...expanded, parentId]));
+    } catch (e) {
+      toastError(e, '문서를 옮기지 못했습니다.');
+    }
+  }
+
+  /** Put a page at `index` among the children of `parentId` (counted without the page itself). */
+  async function placePage(id: string, parentId: string | null, index: number): Promise<void> {
+    const page = pages?.find((p) => p.id === id);
+    if (!pages || !page) return;
+    if (!canMove(pages, id, parentId)) {
+      toast('문서를 자기 자신이나 하위 문서 아래로 옮길 수 없습니다.', 'error');
+      return;
+    }
+    const siblings = siblingsOf(pages, parentId, id);
+    const card = (p: ItemLite) => ({ id: p.id, sort_key: p.sort_key, work_state_at: null });
+    const changes = planDrop(siblings.map(card), card(page), index, false);
+    const reparent = (page.parent_id ?? null) !== parentId;
+    if (reparent && !changes.some((c) => c.id === id)) changes.push({ id, sort_key: page.sort_key as number });
+    try {
+      for (const c of changes) {
+        const patch: { sort_key?: number; parent_id?: string | null } = {};
+        if (c.sort_key !== null && c.sort_key !== undefined) patch.sort_key = c.sort_key;
+        if (c.id === id && reparent) patch.parent_id = parentId;
+        if (Object.keys(patch).length > 0) replacePage(await api.patchItem(c.id, patch));
+      }
+      if (parentId) setExpanded(new Set([...expanded, parentId]));
+      if (reparent) void refreshCodes();
+    } catch (e) {
+      toastError(e, '순서를 바꾸지 못했습니다.');
+      void load();
+    }
+  }
+  /** One step up or down among its siblings. */
+  function nudgePage(page: ItemLite, by: -1 | 1): void {
+    if (!pages) return;
+    const parent = page.parent_id && pages.some((p) => p.id === page.parent_id) ? page.parent_id : null;
+    const all = siblingsOf(pages, parent);
+    const at = all.findIndex((p) => p.id === page.id) + by;
+    if (at < 0 || at >= all.length) return;
+    void placePage(page.id, parent, at);
+  }
+  function dropOnRow(targetId: string, where: 'before' | 'after' | 'inside'): void {
+    const id = dragId;
+    const target = pages?.find((p) => p.id === targetId);
+    if (!id || !pages || !target || id === targetId) return;
+    if (where === 'inside') return void movePage(id, targetId);
+    const parent = target.parent_id && pages.some((p) => p.id === target.parent_id) ? target.parent_id : null;
+    const siblings = siblingsOf(pages, parent, id);
+    const at = siblings.findIndex((p) => p.id === targetId);
+    void placePage(id, parent, where === 'before' ? at : at + 1);
+  }
+
+  /** Document numbers are handed out by the server along the tree: take them over after a change. */
+  async function refreshCodes(): Promise<void> {
+    try {
+      const fresh = new Map((await api.listItemsLite({ kind: 'page' })).map((p) => [p.id, p.props]));
+      pages = (pages ?? []).map((p) => (fresh.has(p.id) ? { ...p, props: fresh.get(p.id)! } : p));
+    } catch {
+      // the numbers show up with the next load
+    }
+  }
+
+  /** The number prefix of a top-level document; the documents below follow (the server renumbers them). */
+  async function setDocCode(raw: string): Promise<void> {
+    const page = current;
+    if (!page) return;
+    const code = raw.trim();
+    if (code === codeOf(page)) return;
+    try {
+      replacePage(await api.patchItem(page.id, { props: { ...(page.props ?? {}), code: code || null } }));
+      await refreshCodes();
+    } catch (e) {
+      toastError(e, '문서 번호를 저장하지 못했습니다.');
+    }
+  }
+  /** A word of its own for a document below another, in place of its number ('' = numbered again). */
+  async function setDocTag(raw: string): Promise<void> {
+    const page = current;
+    if (!page) return;
+    const tag = raw.trim();
+    if (tag === codeTagOf(page)) return;
+    try {
+      replacePage(await api.patchItem(page.id, { props: { ...(page.props ?? {}), code_tag: tag || null } }));
+      await refreshCodes();
+    } catch (e) {
+      toastError(e, '문서 번호를 저장하지 못했습니다.');
+      // put the stored value back into the box
+      pages = [...(pages ?? [])];
+    }
+  }
+  /** The number column of the list is as wide as 8 characters; a longer number is cut. */
+  const shortCode = (code: string): string => ([...code].length > 8 ? `${[...code].slice(0, 8).join('')}…` : code);
+  const anyCode = $derived((pages ?? []).some((p) => codeOf(p) !== ''));
+  const parentCodeOf = (p: { parent_id: string | null }): string => codeOf((pages ?? []).find((x) => x.id === p.parent_id));
+  const dateOfIso = (iso: string | null | undefined): string => (iso ? wallDateStr(toWall(iso, tz())) : '');
+  async function setPeriod(field: 'start_at' | 'end_at', value: string): Promise<void> {
+    const page = current;
+    if (!page) return;
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    // The end is the last minute of its day, so a one-day period is valid.
+    const iso = m ? toIsoUtc(fromWall({ y: +m[1], m: +m[2], d: +m[3], h: field === 'end_at' ? 23 : 0, mi: field === 'end_at' ? 59 : 0, s: 0 }, tz())) : null;
+    try {
+      replacePage(await api.patchItem(page.id, { [field]: iso, all_day: true }));
+    } catch (e) {
+      toastError(e, '기간을 저장하지 못했습니다.');
+    }
+  }
+
+  async function deletePage(page: ItemLite): Promise<void> {
+    if (!pages) return;
+    // The server moves the whole subtree to the trash together and restores it together.
+    const gone = subtreeIds(pages, page.id);
+    const below = gone.size - 1;
+    const name = page.title || '제목 없는 문서';
+    if (below > 0 && !confirm(`‘${name}’ 와 그 아래 문서 ${below}개를 함께 삭제할까요?\n삭제 직후에는 되돌릴 수 있습니다.`)) return;
+    try {
+      if (editId && gone.has(editId)) {
+        clearTimeout(saveTimer);
+        editId = null;
+      }
+      await api.deleteItem(page.id);
+      for (const id of gone) clearStash(id);
+      pages = pages.filter((p) => !gone.has(p.id));
+      if (currentId && gone.has(currentId)) navigate('/pages', { replace: true });
+      toast(below > 0 ? `‘${name}’ 와 하위 문서 ${below}개를 삭제했습니다.` : `‘${name}’ 삭제했습니다.`, 'info', 5000, {
+        label: '되돌리기',
+        run: () => {
+          // Restore answers with the top item only; reload the list to get the sub-pages back too.
+          api.restoreItem(page.id).then(
+            (restored) => (below > 0 ? load() : replacePage(restored)),
+            (e) => toastError(e, '되돌리지 못했습니다.'),
+          );
+        },
+      });
+    } catch (e) {
+      toastError(e, '삭제하지 못했습니다.');
+    }
+  }
+
+  function onkeydown(e: KeyboardEvent): void {
+    // The editor handles Ctrl+S itself when it has the focus (and marks the event as handled).
+    if ((e.ctrlKey || e.metaKey) && e.key === 's' && current && !e.defaultPrevented) {
+      e.preventDefault();
+      void save();
+    }
+  }
+  function onbeforeunload(e: BeforeUnloadEvent): void {
+    editorRef?.flush();
+    if (editId && (isDirty() || inFlight)) {
+      // flush() also keeps a copy in localStorage, in case the tab closes before the save lands.
+      flush();
+      e.preventDefault();
+    }
+  }
+
+  function renameKeydown(e: KeyboardEvent): void {
+    if (e.isComposing || e.keyCode === 229) return;
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      void commitRename();
+    } else if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      renamingId = null;
+    }
+  }
+  function focusSelect(node: HTMLInputElement): void {
+    node.focus();
+    node.select();
+  }
+  // A page that was just created opens with its title selected, ready to be typed over.
+  $effect(() => {
+    if (focusTitleFor && focusTitleFor === editId && titleEl) {
+      titleEl.focus();
+      titleEl.select();
+      focusTitleFor = null;
+    }
+  });
+</script>
+
+<svelte:window {onkeydown} {onbeforeunload} />
+
+<div class="pages">
+  <aside class="tree" aria-label="문서 목록">
+    <div class="tree-head">
+      <strong>문서</strong>
+      <span class="faint">{pages?.length ?? ''}</span>
+      <span class="spacer"></span>
+      <button class="btn small" onclick={() => createPage(null)} disabled={creating || pages === null}>
+        <Icon name="plus" size={12} />새 문서
+      </button>
+    </div>
+
+    {#if loadError}
+      <StateBox kind="error" title="문서 목록을 불러오지 못했습니다" error={loadError} onretry={load} />
+    {:else if pages === null}
+      <StateBox kind="loading" />
+    {:else if pages.length === 0}
+      <div class="tree-empty muted">
+        <p>아직 문서가 없습니다.</p>
+        <button class="btn small" onclick={() => createPage(null)}><Icon name="plus" size={12} />첫 문서 만들기</button>
+      </div>
+    {:else}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ul
+        class="nodes"
+        class:droproot={dropTarget === null}
+        ondragover={(e) => {
+          if (dragId) {
+            e.preventDefault();
+            dropTarget = null;
+          }
+        }}
+        ondragleave={() => (dropTarget = undefined)}
+        ondrop={(e) => {
+          e.preventDefault();
+          if (dragId) void movePage(dragId, null);
+          dragId = null;
+          dropTarget = undefined;
+        }}
+      >
+        {#each rows as node (node.item.id)}
+          {@const page = node.item}
+          <li
+            class="node"
+            class:active={page.id === currentId}
+            class:drop={dropTarget === page.id && dropWhere === 'inside'}
+            class:drop-before={dropTarget === page.id && dropWhere === 'before'}
+            class:drop-after={dropTarget === page.id && dropWhere === 'after'}
+            style:padding-left={`${6 + node.depth * 14}px`}
+            draggable={renamingId !== page.id}
+            ondragstart={(e) => {
+              dragId = page.id;
+              e.dataTransfer?.setData('text/plain', page.id);
+              if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+            }}
+            ondragend={() => {
+              dragId = null;
+              dropTarget = undefined;
+            }}
+            ondragover={(e) => {
+              if (!dragId || !pages || dragId === page.id) return;
+              const box = e.currentTarget.getBoundingClientRect();
+              let where = dropZone(box.top, box.height, e.clientY);
+              // Onto itself or its own subtree it can only go beside, never inside.
+              if (where === 'inside' && !canMove(pages, dragId, page.id)) where = e.clientY < box.top + box.height / 2 ? 'before' : 'after';
+              const parent = where === 'inside' ? page.id : (page.parent_id ?? null);
+              if (!canMove(pages, dragId, parent)) return;
+              e.preventDefault();
+              e.stopPropagation();
+              dropTarget = page.id;
+              dropWhere = where;
+            }}
+            ondrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              if (dragId && dropTarget === page.id) dropOnRow(page.id, dropWhere);
+              dragId = null;
+              dropTarget = undefined;
+            }}
+          >
+            {#if node.children.length > 0}
+              <button class="twisty" onclick={() => toggle(page.id)} aria-expanded={expanded.has(page.id)} aria-label={`${page.title} 하위 문서 ${expanded.has(page.id) ? '접기' : '펼치기'}`}>
+                <Icon name={expanded.has(page.id) ? 'down' : 'right'} size={10} />
+              </button>
+            {:else}
+              <span class="twisty none"></span>
+            {/if}
+            {#if renamingId === page.id}
+              <input class="rename" use:emojiInput bind:value={renameText} onblur={commitRename} onkeydown={renameKeydown} use:focusSelect aria-label="문서 이름" />
+            {:else}
+              <a href={`/pages/${encodeURIComponent(page.id)}`} ondblclick={() => startRename(page)} title={page.title}>
+                {#if anyCode}<span class="code tree-code" title={codeOf(page)}>{shortCode(ownCodePart(codeOf(page), parentCodeOf(page)))}</span>{/if}<span class="tree-title">{page.title || '제목 없는 문서'}</span>
+              </a>
+              <span class="node-tools">
+                <button onclick={() => nudgePage(page, -1)} title="위로" aria-label={`${page.title} 위로 옮기기`}><Icon name="up" size={12} /></button>
+                <button onclick={() => nudgePage(page, 1)} title="아래로" aria-label={`${page.title} 아래로 옮기기`}><Icon name="down" size={12} /></button>
+                <button onclick={() => createPage(page.id)} title="하위 문서 추가" aria-label={`${page.title} 아래에 하위 문서 추가`}><Icon name="plus" size={12} /></button>
+                <button onclick={() => startRename(page)} title="이름 바꾸기" aria-label={`${page.title} 이름 바꾸기`}><Icon name="edit" size={12} /></button>
+                <button onclick={() => deletePage(page)} title="삭제" aria-label={`${page.title} 삭제`}><Icon name="trash" size={12} /></button>
+              </span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+      <p class="tree-hint faint">끌어서 문서 위에 놓으면 그 아래로 들어가고, 문서 사이에 놓으면 순서가 바뀝니다. 빈 곳에 놓으면 최상위로 갑니다.</p>
+    {/if}
+  </aside>
+
+  <section class="doc">
+    {#if pages === null && !loadError}
+      <StateBox kind="loading" title="문서 불러오는 중…" />
+    {:else if current && editId === current.id}
+      <header class="doc-head">
+        <input
+          class="title"
+          bind:value={draftTitle}
+          oninput={onEdit}
+          placeholder="제목 없는 문서"
+          aria-label="문서 제목"
+          bind:this={titleEl}
+          use:emojiInput
+        />
+        <div class="doc-meta">
+          {#if current.parent_id === null}
+            <label class="docno" title="문서 번호의 머리글입니다. 하위 문서는 여기에 -1, -1-2 처럼 이어서 번호가 붙습니다.">
+              <span class="label">번호</span>
+              <input
+                class="input"
+                value={codeOf(current)}
+                placeholder="예: TRIP"
+                maxlength="24"
+                onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                onchange={(e) => setDocCode(e.currentTarget.value)}
+                aria-label="문서 번호 머리글"
+              />
+            </label>
+          {:else}
+            {@const up = parentCodeOf(current)}
+            {@const own = ownCodePart(codeOf(current), up)}
+            <label class="docno" title="상위 문서 번호 뒤에 이어지는 부분입니다. 비워 두면 숫자가 자동으로 붙고, 글자를 적으면 그 글자가 붙습니다.">
+              <span class="label">번호</span>
+              {#if up}<span class="code docno-fixed">{up}-</span>{/if}
+              {#key `${current.id}:${codeOf(current)}`}
+                <input
+                  class="input"
+                  value={codeTagOf(current)}
+                  placeholder={codeTagOf(current) ? '' : own || '예: 설계'}
+                  maxlength="24"
+                  onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                  onchange={(e) => setDocTag(e.currentTarget.value)}
+                  aria-label="이 문서의 번호 (비우면 자동 숫자)"
+                />
+              {/key}
+            </label>
+          {/if}
+          <label class="parent">
+            <span class="label">상위 문서</span>
+            <select class="select" value={current.parent_id ?? ''} onchange={(e) => movePage(current.id, e.currentTarget.value || null)}>
+              <option value="">없음 (최상위)</option>
+              {#each parentOptions as n (n.item.id)}
+                <option value={n.item.id}>{'  '.repeat(n.depth)}{n.item.title || '제목 없는 문서'}</option>
+              {/each}
+            </select>
+          </label>
+          <WorkStateControl
+            value={current.work_state}
+            onchange={async (work_state) => {
+              try {
+                // One field, merged by the server; the body keeps its own If-Match cycle.
+                replacePage(await api.patchItem(current.id, { work_state }));
+              } catch (e) {
+                toastError(e, '진행 상태를 저장하지 못했습니다.');
+              }
+            }}
+          />
+          <span class="period" title="이 문서가 다루는 일의 기간">
+            <span class="label">기간</span>
+            <input class="input" type="date" value={dateOfIso(current.start_at)} max={dateOfIso(current.end_at) || undefined} onchange={(e) => setPeriod('start_at', e.currentTarget.value)} aria-label="시작일" />
+            <span class="faint">~</span>
+            <input class="input" type="date" value={dateOfIso(current.end_at)} min={dateOfIso(current.start_at) || undefined} onchange={(e) => setPeriod('end_at', e.currentTarget.value)} aria-label="종료일" />
+          </span>
+          <div class="tags">
+            <TagInput
+              compact
+              value={current.tags}
+              onchange={async (tags) => {
+                try {
+                  // Tags only: the server merges the patch, and the body keeps its own If-Match cycle.
+                  replacePage(await api.patchItem(current.id, { tags }));
+                } catch (e) {
+                  toastError(e, '태그를 저장하지 못했습니다.');
+                }
+              }}
+            />
+          </div>
+          <span class="spacer"></span>
+          <span class={`save ${saveState}`} aria-live="polite">
+            {#if saveState === 'saving'}
+              저장 중…
+            {:else if saveState === 'dirty'}
+              변경됨 · 곧 저장
+            {:else if saveState === 'error'}
+              저장 실패: {saveError}
+              <button class="btn small" onclick={() => save()}>다시 시도</button>
+            {:else if saveState === 'conflict'}
+              충돌
+            {:else}
+              <Icon name="check" size={12} />저장됨{savedAt ? ` ${fmtTime(savedAt, tz())}` : ''}
+            {/if}
+          </span>
+          <button class="btn ghost small" onclick={() => (showHistory = true)} title="수정 이력과 복원"><Icon name="history" size={13} />이력</button>
+        </div>
+        {#if recovered}
+          <div class="conflict recovered" role="alert">
+            <span>
+              이 문서에 저장하지 못한 수정이 보관되어 있습니다 ({fmtTime(recovered.at, tz())} 에 쓰던 내용).
+            </span>
+            <button class="btn small" onclick={restoreStash}>보관한 내용 되살리기</button>
+            <button class="btn small" onclick={discardStash}>버리기</button>
+          </div>
+        {/if}
+        {#if saveState === 'conflict' && conflict}
+          <div class="conflict" role="alert">
+            <span>이 문서가 다른 곳에서 먼저 수정되어 자동 저장을 멈췄습니다.</span>
+            <button class="btn small" onclick={takeServerVersion}>바뀐 내용 불러오기 (내 수정 버림)</button>
+            <button class="btn small" onclick={() => save(true)}>내 내용으로 덮어쓰기</button>
+          </div>
+        {/if}
+      </header>
+      <div class="doc-editor" bind:this={docEl}>
+        {#if bodyState === 'error'}
+          <StateBox kind="error" title="본문을 불러오지 못했습니다" error={bodyError} onretry={() => loadBody(current.id)} />
+        {:else if bodyState === 'loading'}
+          <StateBox kind="loading" title="본문 불러오는 중…" />
+        {:else}
+        {#key current.id}
+          <EditorPane
+            bind:this={editorRef}
+            value={draftBody}
+            onchange={(v) => {
+              draftBody = v;
+              onEdit();
+            }}
+            onsave={() => save()}
+            {knownTitles}
+            foldKey={current.id}
+            storageKey="kjko-workspace.editor.page"
+            ariaLabel="문서 본문"
+            placeholder="내용을 쓰세요. # 제목, - 목록, [ ] 할 일, ``` 코드처럼 입력하면 바로 서식이 됩니다. [[다른 문서 제목]] 으로 문서를 연결합니다."
+          />
+        {/key}
+        {/if}
+      </div>
+    {:else if currentId && pages}
+      <StateBox kind="empty" title="문서를 찾을 수 없습니다">
+        <span>삭제되었거나 주소가 잘못되었습니다.</span>
+        <a class="btn small" href="/pages">문서 목록으로</a>
+      </StateBox>
+    {:else if wantedTitle && pages && codeMiss === wantedTitle}
+      <StateBox kind="empty" title={`‘${wantedTitle}’ 문서가 아직 없습니다`}>
+        <span>[[{wantedTitle}]] 링크가 가리키는 문서입니다. 지금 만들 수 있습니다.</span>
+        <button class="btn primary" onclick={() => createPage(null, wantedTitle)} disabled={creating}>
+          <Icon name="plus" size={14} />‘{wantedTitle}’ 만들기
+        </button>
+      </StateBox>
+    {:else if pages}
+      <StateBox kind="empty" title="문서를 고르세요">
+        <span>왼쪽 목록에서 문서를 열거나 새 문서를 만드세요. 본문은 쓰는 대로 서식이 적용되고 자동으로 저장됩니다 (저장 형식은 마크다운).</span>
+        <button class="btn" onclick={() => createPage(null)} disabled={creating}><Icon name="plus" size={14} />새 문서</button>
+      </StateBox>
+    {/if}
+  </section>
+  {#if current}
+    {#key current.id}
+  <PropertiesPanel
+    docked
+    itemId={current.id}
+    onclose={() => {}}
+    onchange={(item) => {
+      replacePage(item);
+      if (item.id === editId && !isDirty()) {
+        draftTitle = item.title;
+        baseTitle = norm(item.title);
+      }
+    }}
+    ondeleted={(id) => {
+      // Sub-pages go to the trash with their parent.
+      if (pages) {
+        const gone = subtreeIds(pages, id);
+        pages = pages.filter((p) => !gone.has(p.id));
+      }
+      if (id === editId) editId = null;
+      navigate('/pages', { replace: true });
+    }}
+  />
+    {/key}
+  {/if}
+</div>
+
+
+{#if showHistory && current}
+  <RevisionsDialog
+    itemId={current.id}
+    onclose={() => (showHistory = false)}
+    onrestored={(item) => {
+      replacePage(item);
+      draftTitle = item.title;
+      draftBody = item.body_md;
+      baseTitle = norm(draftTitle);
+      baseBody = norm(draftBody);
+      bodyState = 'ready';
+      conflict = null;
+      recovered = null;
+      clearStash(item.id);
+      saveState = 'saved';
+      toast('이전 상태로 복원했습니다.');
+    }}
+  />
+{/if}
+
+<style>
+  .pages {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr) auto;
+    height: 100%;
+    min-height: 0;
+  }
+  .tree {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .tree-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 48px;
+    padding: 0 10px 0 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .tree-empty {
+    display: grid;
+    justify-items: start;
+    gap: 8px;
+    padding: 16px 14px;
+    font-size: 13px;
+  }
+  .tree :global(.state) {
+    margin: 12px;
+  }
+  .nodes {
+    flex: 1;
+    min-height: 60px;
+    margin: 0;
+    padding: 6px;
+    list-style: none;
+    overflow: auto;
+  }
+  .nodes.droproot {
+    background: var(--accent-soft);
+  }
+  .node {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 28px;
+    padding-right: 4px;
+    border-radius: var(--radius-sm);
+  }
+  .node:hover {
+    background: var(--surface-2);
+  }
+  .node.active {
+    background: var(--accent-soft);
+  }
+  .node.drop {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+  .node.drop-before {
+    box-shadow: inset 0 2px 0 var(--accent);
+  }
+  .node.drop-after {
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  .node a {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 2px;
+    overflow: hidden;
+    color: var(--text);
+    font-size: 13.5px;
+    text-decoration: none;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  /* The number sits in a column of its own, so the titles of one level start at one place. */
+  .node a {
+    display: flex;
+    align-items: baseline;
+  }
+  .tree-code {
+    flex: none;
+    width: 9.5ch;
+    margin-right: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .tree-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .node.active a {
+    color: var(--accent-soft-text);
+    font-weight: 700;
+  }
+  .twisty {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 18px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .twisty:hover:not(.none) {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .twisty.none {
+    cursor: default;
+  }
+  .node-tools {
+    display: none;
+    gap: 1px;
+  }
+  .node:hover .node-tools,
+  .node:focus-within .node-tools {
+    display: inline-flex;
+  }
+  .node-tools button {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    height: 22px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-3);
+    cursor: pointer;
+  }
+  .node-tools button:hover {
+    background: var(--surface-3);
+    color: var(--text);
+  }
+  .rename {
+    flex: 1;
+    min-width: 0;
+    height: 24px;
+    padding: 0 4px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    background: var(--surface);
+    font-size: 13.5px;
+  }
+  .tree-hint {
+    padding: 8px 14px 10px;
+    border-top: 1px solid var(--border);
+    font-size: 11.5px;
+  }
+  .doc {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
+  .doc-head {
+    padding: 10px 18px 8px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+  }
+  .title {
+    width: 100%;
+    padding: 2px 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    font-size: 21px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+  }
+  .title::placeholder {
+    color: var(--text-3);
+  }
+  .doc-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 4px;
+  }
+  .docno,
+  .period {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .docno .input {
+    width: 96px;
+    height: 28px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+  }
+  .period .input {
+    width: 132px;
+    height: 28px;
+    font-size: 12.5px;
+  }
+  .docno-fixed {
+    font-size: 12.5px;
+  }
+  .parent {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .parent .select {
+    width: auto;
+    max-width: 200px;
+    min-height: 26px;
+    padding: 2px 6px;
+  }
+  .tags {
+    min-width: 180px;
+    max-width: 380px;
+  }
+  .save {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 12px;
+    color: var(--text-3);
+    font-variant-numeric: tabular-nums;
+  }
+  .save.saved {
+    color: var(--ok);
+  }
+  .save.dirty,
+  .save.saving {
+    color: var(--warn);
+  }
+  .save.error,
+  .save.conflict {
+    color: var(--fail);
+    font-weight: 600;
+  }
+  .conflict {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 6px 10px;
+    border: 1px solid var(--fail);
+    border-radius: var(--radius-sm);
+    background: var(--fail-soft);
+    font-size: 12.5px;
+  }
+  .conflict.recovered {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+  }
+  .doc-editor {
+    flex: 1;
+    min-height: 0;
+  }
+  .doc :global(.state) {
+    margin: 32px 24px;
+  }
+  @media (max-width: 760px) {
+    .pages {
+      grid-template-columns: 180px minmax(0, 1fr);
+    }
+  }
+</style>

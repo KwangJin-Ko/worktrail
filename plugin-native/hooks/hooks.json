@@ -1,0 +1,91 @@
+{
+  "description": "kjko's workspace 업무일지: 세션 이벤트를 로컬 보관함에 기록합니다. kjko-workspace-hook enable 을 실행하지 않은 프로젝트에서는 아무것도 하지 않고 바로 끝납니다.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "SessionStart"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "UserPromptSubmit"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit|MultiEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "PostToolUse"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "PostToolUseFailure"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "PreCompact"],
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "Stop"],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/bin/kjko-workspace-hook",
+            "args": ["hook", "SessionEnd"],
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

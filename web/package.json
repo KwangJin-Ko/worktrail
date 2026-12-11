@@ -1,0 +1,44 @@
+{
+  "name": "workspace-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "KJKO_MOCK=1 vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run",
+    "sizes": "node scripts/report-sizes.mjs",
+    "shots": "node scripts/screenshots.mjs",
+    "shots:real": "node scripts/screenshots-real.mjs"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@types/jsdom": "^30.0.0",
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^26.6.11",
+    "jsdom": "^31.0.1",
+    "playwright": "^1.65.2",
+    "svelte": "^5.60.2",
+    "svelte-check": "^4.7.9",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.2",
+    "@event-calendar/core": "^5.22.0",
+    "@lezer/common": "^1.5.7",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/markdown": "^1.8.3",
+    "@milkdown/kit": "^7.25.0",
+    "@svar-ui/svelte-gantt": "^2.8.4",
+    "dompurify": "^3.5.1",
+    "markdown-it": "^15.0.3"
+  }
+}

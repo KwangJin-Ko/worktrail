@@ -1,0 +1,26 @@
+{
+  "name": "kjko-workspace-journal",
+  "displayName": "kjko's workspace 업무일지",
+  "version": "0.2.0",
+  "description": "Claude Code로 한 작업을 kjko's workspace 서버의 업무일지에 자동으로 기록합니다. 설치할 프로그램 없이 curl 과 서버 주소·토큰만으로 동작합니다.",
+  "author": {
+    "name": "kjko"
+  },
+  "license": "MIT",
+  "keywords": ["journal", "workspace", "worklog"],
+  "userConfig": {
+    "server_url": {
+      "type": "string",
+      "title": "서버 주소",
+      "description": "kjko's workspace 서버 주소. 끝에 / 없이 적습니다. 예: https://workspace.example.com 또는 http://192.0.2.10:8787",
+      "required": true
+    },
+    "server_token": {
+      "type": "string",
+      "title": "API 토큰",
+      "description": "서버에서 `kjko-workspace token new --name <이 PC 이름>` 으로 만든 토큰 (kjko_ 로 시작).",
+      "sensitive": true,
+      "required": true
+    }
+  }
+}

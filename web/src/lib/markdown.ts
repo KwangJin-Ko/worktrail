@@ -1,0 +1,133 @@
+// Markdown -> sanitized HTML. Loaded lazily (see markdown-lazy.ts) so the shell paints first.
+import MarkdownIt from 'markdown-it';
+import DOMPurify from 'dompurify';
+import { wikiHref, wikiParts } from './heading-links';
+import { linkDecor, shortLinkText } from './file-links';
+
+const md = new MarkdownIt({ html: false, linkify: true, breaks: true, typographer: false });
+
+/** [[Title]] and [[Title|label]] become links to /pages?title=Title (resolved by the pages view). */
+md.inline.ruler.before('link', 'wikilink', (state, silent) => {
+  const src = state.src;
+  const pos = state.pos;
+  if (src.charCodeAt(pos) !== 0x5b || src.charCodeAt(pos + 1) !== 0x5b) return false;
+  const end = src.indexOf(']]', pos + 2);
+  if (end < 0) return false;
+  const inner = src.slice(pos + 2, end);
+  if (!inner.trim() || inner.includes('\n') || inner.includes('[[')) return false;
+  if (!silent) {
+    const bar = inner.indexOf('|');
+    const target = (bar >= 0 ? inner.slice(0, bar) : inner).trim();
+    const label = (bar >= 0 ? inner.slice(bar + 1) : inner).trim() || target;
+    if (!target) return false;
+    const { title, heading } = wikiParts(target);
+    const open = state.push('wikilink_open', 'a', 1);
+    open.attrs = [
+      ['href', wikiHref(target)],
+      ['class', 'wikilink'],
+      ['data-wiki', title],
+      ['data-heading', heading],
+    ];
+    const text = state.push('text', '', 0);
+    text.content = label === target && heading ? (title ? `${title} › ${heading}` : heading) : label;
+    state.push('wikilink_close', 'a', -1);
+  }
+  state.pos = end + 2;
+  return true;
+});
+
+// Remote images are not loaded: a stored text (also one written automatically from a session) must
+// not make the browser call an address of its choosing. They are shown as a link to open by hand.
+const defaultImage = md.renderer.rules.image!;
+md.renderer.rules.image = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  const src = String(token.attrGet('src') ?? '');
+  if (SAFE_SRC.test(src.trim())) return defaultImage(tokens, idx, options, env, self);
+  const alt = self.renderInlineAsText(token.children ?? [], options, env);
+  const label = md.utils.escapeHtml(`이미지: ${alt || src}`);
+  return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.">${label}</a>`;
+};
+
+// GitHub-style task items: "- [ ] 할 일" / "- [x] 한 일" get a (read-only) box instead of the brackets.
+md.core.ruler.after('inline', 'task_items', (state) => {
+  const tokens = state.tokens;
+  for (let i = 2; i < tokens.length; i++) {
+    const inline = tokens[i];
+    if (inline.type !== 'inline' || tokens[i - 1].type !== 'paragraph_open' || tokens[i - 2].type !== 'list_item_open') continue;
+    const first = inline.children?.[0];
+    const m = first?.type === 'text' ? /^\[([ xX])\]\s+/.exec(first.content) : null;
+    if (!first || !m) continue;
+    const checked = m[1] !== ' ';
+    first.content = first.content.slice(m[0].length);
+    tokens[i - 2].attrJoin('class', checked ? 'task done' : 'task');
+    const box = new state.Token('html_inline', '', 0);
+    box.content = `<span class="task-box" role="img" aria-label="${checked ? '완료' : '할 일'}">${checked ? '✓' : ''}</span>`;
+    inline.children!.unshift(box);
+  }
+});
+
+const SAFE_HREF = /^(https?:|mailto:|\/(?!\/)|#)/i;
+/** Images: same-origin paths only (no scheme-relative //host). */
+const SAFE_SRC = /^\/(?!\/)/;
+const EXTERNAL = /^https?:/i;
+
+let hooked = false;
+function ensureHooks(): void {
+  if (hooked) return;
+  hooked = true;
+  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (!(node instanceof Element)) return;
+    if (node.tagName === 'A') {
+      const href = node.getAttribute('href');
+      if (href !== null && !SAFE_HREF.test(href.trim())) {
+        // javascript:, data:, vbscript:, file: and anything else unexpected loses its target.
+        node.removeAttribute('href');
+      } else if (href !== null && EXTERNAL.test(href.trim())) {
+        node.setAttribute('target', '_blank');
+        node.setAttribute('rel', 'noopener noreferrer');
+      }
+      if (href !== null && !node.classList.contains('wikilink') && !node.classList.contains('remote-img')) {
+        // A stored file is a chip with its type; an outside address is named by its service.
+        for (const [k, v] of Object.entries(linkDecor(href.trim()))) {
+          if (k === 'class') node.classList.add(v);
+          else node.setAttribute(k, v);
+        }
+        // A bare address is shown short; the whole of it stays in the tooltip.
+        const shown = (node.textContent ?? '').trim();
+        const short = shown === href.trim() || shown === href.trim().replace(/^https?:\/\//, '') ? shortLinkText(href.trim()) : null;
+        if (short) {
+          node.textContent = short;
+          node.setAttribute('title', href.trim());
+        }
+      }
+    }
+    if (node.tagName === 'IMG') {
+      const src = node.getAttribute('src');
+      if (src !== null && !SAFE_SRC.test(src.trim())) node.removeAttribute('src');
+      node.setAttribute('loading', 'lazy');
+    }
+  });
+}
+
+export function renderMarkdown(source: string): string {
+  ensureHooks();
+  const raw = md.render(source ?? '');
+  return DOMPurify.sanitize(raw, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['data-wiki', 'data-heading', 'data-kind', 'data-badge', 'data-service', 'target'],
+    FORBID_TAGS: ['style', 'form', 'input', 'button', 'textarea', 'select', 'iframe', 'object', 'embed'],
+    FORBID_ATTR: ['style', 'srcset'],
+  });
+}
+
+/** Titles referenced by [[...]] in a document (used to show which links have no page yet). */
+export function wikiTargets(source: string): string[] {
+  const out = new Set<string>();
+  const re = /\[\[([^\[\]\n]+?)\]\]/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(source))) {
+    const t = wikiParts(m[1].split('|')[0]).title;
+    if (t) out.add(t);
+  }
+  return [...out];
+}

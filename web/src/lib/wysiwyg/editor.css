@@ -1,0 +1,295 @@
+/* The WYSIWYG editing surface. Content rules come from `.md` in app.css, so a body looks the same
+   while it is edited and when it is only shown. Colours are the app's custom properties. */
+.ws-wysiwyg {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+}
+.ws-wysiwyg .milkdown {
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.ws-prose {
+  flex: 1;
+  padding: 14px 18px 40px;
+  outline: none;
+  caret-color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ws-prose ::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+.ws-prose .ws-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--text-3);
+  pointer-events: none;
+}
+/* A line end inside a paragraph is a line break in the read-only renderer too (breaks: true). */
+.ws-prose span[data-type="hardbreak"][data-is-inline="true"] {
+  font-size: 0;
+}
+.ws-prose span[data-type="hardbreak"][data-is-inline="true"]::before {
+  content: "\A";
+}
+.ws-prose a {
+  cursor: text;
+}
+.ws-prose a.wikilink {
+  cursor: pointer;
+}
+.ws-prose .ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  border-radius: 2px;
+}
+.ws-prose pre {
+  position: relative;
+  white-space: pre;
+}
+.ws-prose pre[data-language]:not([data-language=""])::after {
+  content: attr(data-language);
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  font-family: var(--font-sans);
+  font-size: 11px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.ws-prose span[data-type="html"] {
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+  color: var(--text-2);
+}
+.ws-prose .img-chip {
+  display: inline-block;
+  padding: 0 6px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 3px;
+  color: var(--text-2);
+  font-size: 0.9em;
+}
+/* task lists: the checkbox sits where the bullet would be */
+.ws-prose li[data-item-type="task"] {
+  position: relative;
+  list-style: none;
+}
+.ws-prose li[data-item-type="task"] > .milkdown-task-checkbox {
+  position: absolute;
+  left: -20px;
+  top: 0.42em;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ws-prose li[data-item-type="task"][data-checked="true"] > p {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+/* tables */
+.ws-prose .tableWrapper {
+  margin: 0 0 10px;
+  overflow-x: auto;
+}
+.ws-prose .tableWrapper table {
+  margin: 0;
+}
+.ws-prose th p,
+.ws-prose td p {
+  margin: 0;
+}
+.ws-prose .selectedCell {
+  background: var(--accent-soft);
+}
+.ws-prose .ProseMirror-gapcursor::after {
+  border-top-color: var(--text);
+}
+
+/* "/" and "[[" lists (under <body>) */
+.ws-suggest {
+  position: fixed;
+  z-index: 60;
+  width: 300px;
+  max-height: 372px;
+  overflow: auto;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16);
+  font-size: 13px;
+}
+.ws-suggest-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.ws-suggest-row.on,
+.ws-suggest-row:hover {
+  background: var(--surface-2, var(--surface));
+}
+.ws-suggest-row.on {
+  outline: 1px solid var(--border-strong);
+}
+.ws-suggest-row .l {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.ws-suggest-row .h {
+  flex: none;
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+.ws-suggest-foot {
+  padding: 5px 8px 3px;
+  font-size: 11.5px;
+  color: var(--text-3);
+}
+
+.ws-suggest-row .i {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+/* ---- folding ---- */
+.ws-prose h1,
+.ws-prose h2,
+.ws-prose h3,
+.ws-prose h4,
+.ws-prose h5,
+.ws-prose h6,
+.ws-prose pre {
+  position: relative;
+}
+.ws-fold {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0;
+}
+.ws-fold-heading {
+  left: -17px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.ws-fold-code {
+  left: 1px;
+  top: 3px;
+  width: 20px;
+  height: 20px;
+}
+.ws-prose :is(h1, h2, h3, h4, h5, h6, pre):hover > .ws-fold,
+.ws-prose pre:hover .ws-fold,
+.ws-fold.on,
+.ws-fold:focus-visible {
+  opacity: 1;
+}
+.ws-fold:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.ws-prose .ws-fold-hidden {
+  display: none !important;
+}
+.ws-prose .ws-folded::after {
+  content: '…';
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-size: 0.7em;
+  font-weight: 600;
+  vertical-align: middle;
+}
+.ws-prose pre.ws-code-folded {
+  max-height: calc(1.5em * 3 + 38px);
+  padding-bottom: 26px;
+  overflow: hidden;
+  cursor: pointer;
+}
+/* Below a code block: the same switch as the triangle, reachable from the end of a long block. */
+.ws-fold-foot {
+  position: relative;
+  height: 0;
+  user-select: none;
+}
+.ws-fold-end {
+  position: absolute;
+  right: 8px;
+  bottom: 15px;
+  padding: 1px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 1.6;
+  cursor: pointer;
+  opacity: 0;
+}
+.ws-prose pre:hover + .ws-fold-foot .ws-fold-end,
+.ws-fold-foot:hover .ws-fold-end,
+.ws-fold-foot.on .ws-fold-end {
+  opacity: 1;
+}
+.ws-fold-end:hover {
+  color: var(--text);
+  border-color: var(--text-3);
+}
+.ws-fold-foot.on .ws-fold-end {
+  left: 1px;
+  right: 1px;
+  bottom: 11px;
+  height: 26px;
+  padding: 0;
+  text-align: center;
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--surface-3);
+}
+/* A drawn triangle (no font has to carry the glyph): down when open, right when folded. */
+.ws-fold::before {
+  content: '';
+  border-style: solid;
+  border-width: 6px 4px 0 4px;
+  border-color: currentColor transparent transparent transparent;
+}
+.ws-fold.on::before {
+  border-width: 4px 0 4px 6px;
+  border-color: transparent transparent transparent currentColor;
+}
+.ws-prose pre:has(> .ws-fold, code > .ws-fold) {
+  padding-left: 22px;
+}

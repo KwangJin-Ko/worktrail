@@ -1,0 +1,14 @@
+{
+  "name": "kjko-workspace-local",
+  "description": "kjko's workspace 업무일지 플러그인을 이 PC의 폴더에서 바로 설치하기 위한 로컬 마켓플레이스",
+  "owner": {
+    "name": "kjko"
+  },
+  "plugins": [
+    {
+      "name": "kjko-workspace-journal",
+      "source": "./",
+      "description": "Claude Code 작업을 kjko's workspace 업무일지에 자동으로 기록합니다."
+    }
+  ]
+}
