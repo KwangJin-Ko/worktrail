@@ -111,5 +111,5 @@ export function siblingsOf<T extends TreeSource>(items: T[], parentId: string | 
 /** Which part of a row a drop at `y` means: its upper edge, its lower edge, or the row itself (as a child). */
 export function dropZone(top: number, height: number, y: number): 'before' | 'after' | 'inside' {
   const rel = height > 0 ? (y - top) / height : 0.5;
-  return rel < 0.28 ? 'before' : rel > 0.72 ? 'after' : 'inside';
+  return rel < 1 / 3 ? 'before' : rel > 2 / 3 ? 'after' : 'inside';
 }

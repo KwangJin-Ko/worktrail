@@ -542,15 +542,6 @@
       void load();
     }
   }
-  /** One step up or down among its siblings. */
-  function nudgePage(page: ItemLite, by: -1 | 1): void {
-    if (!pages) return;
-    const parent = page.parent_id && pages.some((p) => p.id === page.parent_id) ? page.parent_id : null;
-    const all = siblingsOf(pages, parent);
-    const at = all.findIndex((p) => p.id === page.id) + by;
-    if (at < 0 || at >= all.length) return;
-    void placePage(page.id, parent, at);
-  }
   function dropOnRow(targetId: string, where: 'before' | 'after' | 'inside'): void {
     const id = dragId;
     const target = pages?.find((p) => p.id === targetId);
@@ -785,8 +776,6 @@
                 {#if anyCode}<span class="code tree-code" title={codeOf(page)}>{shortCode(ownCodePart(codeOf(page), parentCodeOf(page)))}</span>{/if}<span class="tree-title"><TitleText text={page.title || tr('제목 없는 문서')} /></span>
               </a>
               <span class="node-tools">
-                <button onclick={() => nudgePage(page, -1)} title={tr('위로')} aria-label={tr('{title} 위로 옮기기', { title: page.title })}><Icon name="up" size={12} /></button>
-                <button onclick={() => nudgePage(page, 1)} title={tr('아래로')} aria-label={tr('{title} 아래로 옮기기', { title: page.title })}><Icon name="down" size={12} /></button>
                 <button onclick={() => createPage(page.id)} title={tr('하위 문서 추가')} aria-label={tr('{title} 아래에 하위 문서 추가', { title: page.title })}><Icon name="plus" size={12} /></button>
                 <button onclick={() => startRename(page)} title={tr('이름 바꾸기')} aria-label={tr('{title} 이름 바꾸기', { title: page.title })}><Icon name="edit" size={12} /></button>
                 <button onclick={() => deletePage(page)} title={tr('삭제')} aria-label={tr('{title} 삭제', { title: page.title })}><Icon name="trash" size={12} /></button>
