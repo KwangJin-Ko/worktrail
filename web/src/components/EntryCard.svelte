@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from './TitleText.svelte';
   // One journal entry. Collapsed (the default) it is two lines: time, project, title and badges,
   // then one line from the body. Opened it shows the narrative (editable) and, behind a disclosure,
   // the machine-recorded facts.
@@ -271,7 +272,7 @@
           <span class="time mono">{fmtTimeRange(entry.start_at, entry.end_at, zone) || tr('시간 없음')}</span>
           {#if entry.project}<ProjectChip name={entry.project} nested />{/if}
           {#if codeOf(entry)}<span class="code">{codeOf(entry)}</span>{/if}
-          <span class="title">{entry.title || tr('(제목 없음)')}</span>
+          <span class="title"><TitleText text={entry.title || tr('(제목 없음)')} /></span>
           <span class="badges">
             {#if entry.work_state}
               <span class={`wstate s-${entry.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[entry.work_state]}</span>

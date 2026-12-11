@@ -10,6 +10,7 @@
   import { createWysiwyg, type WysiwygHandle } from '../lib/wysiwyg/editor';
   import { navigate } from '../lib/router.svelte';
   import { api, uploadFile } from '../lib/api';
+  import { refreshIcons } from '../lib/icons.svelte';
   import { fmtBytes } from '../lib/file-links';
   import { toast, toastError } from '../lib/stores.svelte';
   import { headingsOf } from '../lib/heading-links';
@@ -39,7 +40,7 @@
       input.click();
     });
   const icons = {
-    list: () => api.listIcons(),
+    list: () => refreshIcons(),
     async add() {
       const file = await pickImage();
       if (!file) return null;
@@ -49,6 +50,7 @@
       try {
         const stored = await uploadFile(file);
         const icon = await api.putIcon(name, stored.id);
+        void refreshIcons();
         toast(tr('아이콘 ‘:{name}’ 을(를) 등록했습니다.', { name: icon.name }));
         return icon;
       } catch (e) {

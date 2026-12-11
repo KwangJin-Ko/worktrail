@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from '../components/TitleText.svelte';
   import { APP_NAME } from '../lib/brand';
   // 간트: SVAR Gantt (MIT edition). Loaded as its own chunk (dynamic import in App.svelte).
   // Tasks and whatever is on the status board: with dates in the chart, without dates listed beside it.
@@ -468,7 +469,7 @@
         <div class="detail" aria-live="polite">
           {#if selected}
             <div class="row wrap">
-              <strong>{selected.title || tr('(제목 없음)')}</strong>
+              <strong><TitleText text={selected.title || tr('(제목 없음)')} /></strong>
               <span class="badge">{BOARD_KIND_LABEL[selected.kind] ?? selected.kind}</span>
               <span class="badge">{stateLabel(selected)}</span>
               {#if selected.kind === 'task'}<span class="muted small">{tr('진행 {n}%', { n: selected.progress ?? 0 })}</span>{/if}
@@ -490,7 +491,7 @@
                 {#each selected.entries as e (e.id)}
                   <li>
                     <a class="mono" href={entryHref(e)}>{fmtDateTime(e.start_at, zone) || tr('일지')}</a>
-                    <span class="grow">{e.title || tr('(제목 없음)')}</span>
+                    <span class="grow"><TitleText text={e.title || tr('(제목 없음)')} /></span>
                     <span class="muted">{fmtMinutes(e.active_minutes)}</span>
                   </li>
                 {/each}
@@ -524,7 +525,7 @@
                     panelId = t.id;
                   }}
                 >
-                  <span class="t">{t.title || tr('(제목 없음)')}</span>
+                  <span class="t"><TitleText text={t.title || tr('(제목 없음)')} /></span>
                   <span class="m">
                     <span class="badge">{BOARD_KIND_LABEL[t.kind] ?? t.kind}</span>
                     <span class="badge">{stateLabel(t)}</span>

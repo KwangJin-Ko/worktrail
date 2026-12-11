@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from '../components/TitleText.svelte';
   import { APP_NAME } from '../lib/brand';
   // 보드: every item that has a progress state, one column per state. The state is a field of its own
   // (work_state), not a tag; a task's status is the same value. Cards move by drag, by the card menu
@@ -699,9 +700,9 @@
                     </button>
                   </div>
                   {#if c.kind === 'task'}
-                    <button class="title" onclick={() => open(c)} title={tr('속성 열기')}>{titleOf(c)}</button>
+                    <button class="title" onclick={() => open(c)} title={tr('속성 열기')}><TitleText text={titleOf(c)} /></button>
                   {:else}
-                    <a class="title" href={itemHref(c)} draggable="false">{titleOf(c)}</a>
+                    <a class="title" href={itemHref(c)} draggable="false"><TitleText text={titleOf(c)} /></a>
                   {/if}
                   {#if c.tags.length > 0}
                     <div class="tags">
@@ -740,7 +741,7 @@
 {#if drag?.active}
   <div class="drag-ghost" style={`left:${drag.x - drag.offX}px;top:${drag.y - drag.offY}px;width:${drag.width}px`} aria-hidden="true">
     <span class="badge kind">{BOARD_KIND_LABEL[drag.card.kind]}</span>
-    <span class="gt">{titleOf(drag.card)}</span>
+    <span class="gt"><TitleText text={titleOf(drag.card)} /></span>
   </div>
 {/if}
 

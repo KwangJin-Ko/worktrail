@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from './TitleText.svelte';
   // Name of a row in the Gantt grid, and the text on its bar: the document number as a small
   // badge, then the title. `row` comes from the grid, `data` from the chart.
   type Named = Record<string, unknown>;
@@ -21,7 +22,7 @@
   {#if row && slot > 0}
     <!-- A slot of one width for all rows of a level, so their titles start at the same place. -->
     <span class="slot" style="width: {slot}px">{#if code}<span class="gantt-code" title={fullCode}>{code}</span>{/if}</span>
-  {:else if code}<span class="gantt-code" title={fullCode}>{code}</span>{/if}<span class="t">{text}</span>
+  {:else if code}<span class="gantt-code" title={fullCode}>{code}</span>{/if}<span class="t"><TitleText text={text} /></span>
 </span>
 
 <style>

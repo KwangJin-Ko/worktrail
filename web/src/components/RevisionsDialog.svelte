@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from './TitleText.svelte';
   // Revision history of one item with restore. Every PATCH writes a revision on the server.
   import { api } from '../lib/api';
   import type { Item, Revision } from '../lib/types';
@@ -92,7 +93,7 @@
       <div class="detail">
         {#if selected}
           <div class="row wrap top">
-            <strong class="title">{selected.snapshot.title || tr('(제목 없음)')}</strong>
+            <strong class="title"><TitleText text={selected.snapshot.title || tr('(제목 없음)')} /></strong>
             <span class="spacer"></span>
             <button class="btn small" aria-pressed={showSource} onclick={() => (showSource = !showSource)}>{tr('원문')}</button>
             <button class="btn small primary" onclick={restore} disabled={restoring}>

@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import TitleText from '../components/TitleText.svelte';
   import { APP_NAME } from '../lib/brand';
   import { isKorean, tr } from '../lib/i18n';
   // One project: what was done here and how. The note on top, then the sessions (newest first) as a
@@ -323,7 +324,7 @@
                                 {e.local_date ? fmtDateShort(e.local_date) : tr('날짜 없음')}
                               </a>
                               <span class="time mono faint">{fmtTimeRange(e.start_at, e.end_at, zone)}</span>
-                              <a class="dtitle" href={itemHref(e)}>{dayTitle(e.title, s.entries.length > 1 ? sessionTitle(s) : null, i)}</a>
+                              <a class="dtitle" href={itemHref(e)}><TitleText text={dayTitle(e.title, s.entries.length > 1 ? sessionTitle(s) : null, i)} /></a>
                               {#if e.status === 'trivial'}<span class="badge">{tr('사소함')}</span>{/if}
                               <WorkStateControl value={e.work_state} onchange={(st) => setState(e, st)} />
                             </li>
@@ -363,7 +364,7 @@
                   {#each others as it (it.id)}
                     <li>
                       <span class={`badge kind k-${it.kind}`}>{BOARD_KIND_LABEL[it.kind]}</span>
-                      <a href={itemHref(it)}>{it.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[it.kind].toLowerCase() })}</a>
+                      <a href={itemHref(it)}><TitleText text={it.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[it.kind].toLowerCase() })} /></a>
                       <WorkStateControl value={it.work_state} allowNone={it.kind !== 'task'} onchange={(st) => setState(it, st)} />
                     </li>
                   {/each}
@@ -375,7 +376,7 @@
                   {#each handEntries as it (it.id)}
                     <li>
                       <span class="badge kind k-entry">{BOARD_KIND_LABEL.entry}</span>
-                      <a href={itemHref(it)}>{it.title || tr('(제목 없음)')}</a>
+                      <a href={itemHref(it)}><TitleText text={it.title || tr('(제목 없음)')} /></a>
                       <WorkStateControl value={it.work_state} onchange={(st) => setState(it, st)} />
                     </li>
                   {/each}

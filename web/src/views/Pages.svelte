@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from '../components/TitleText.svelte';
   import { isKorean, tr } from '../lib/i18n';
   import { APP_NAME } from '../lib/brand';
   // 문서: page tree + the body edited in its rendered form (EditorPane), with debounced autosave (If-Match).
@@ -8,6 +9,8 @@
   import { fmtTime, fromWall, toIsoUtc, toWall, wallDateStr } from '../lib/time';
   import { codeOf, codeTagOf, itemHref, ownCodePart } from '../lib/labels';
   import { emojiInput } from '../lib/emoji-input';
+  import { ownIcons } from '../lib/icons.svelte';
+  import { hasTitleIcon } from '../lib/title-icons';
   import { ancestorIds, buildTree, canMove, dropZone, flattenTree, siblingsOf, subtreeIds } from '../lib/tree';
   import { planDrop } from '../lib/board';
   import { scrollToHeading } from '../lib/heading-links';
@@ -43,6 +46,9 @@
   // ---- editing state of the open page ----
   let editId = $state<string | null>(null);
   let draftTitle = $state('');
+  // The title is drawn with its icons while it is not being typed in.
+  let titleFocused = $state(false);
+  const titleDrawn = $derived(!titleFocused && hasTitleIcon(draftTitle, ownIcons()));
   let draftBody = $state('');
   // Body of the open page: 'loading' until GET /items/{id} answered; the editor is shown only when 'ready'.
   let bodyState = $state<'loading' | 'ready' | 'error'>('loading');
@@ -756,7 +762,7 @@
               <input class="rename" use:emojiInput bind:value={renameText} onblur={commitRename} onkeydown={renameKeydown} use:focusSelect aria-label={tr('문서 이름')} />
             {:else}
               <a href={`/pages/${encodeURIComponent(page.id)}`} ondblclick={() => startRename(page)} title={page.title}>
-                {#if anyCode}<span class="code tree-code" title={codeOf(page)}>{shortCode(ownCodePart(codeOf(page), parentCodeOf(page)))}</span>{/if}<span class="tree-title">{page.title || tr('제목 없는 문서')}</span>
+                {#if anyCode}<span class="code tree-code" title={codeOf(page)}>{shortCode(ownCodePart(codeOf(page), parentCodeOf(page)))}</span>{/if}<span class="tree-title"><TitleText text={page.title || tr('제목 없는 문서')} /></span>
               </a>
               <span class="node-tools">
                 <button onclick={() => nudgePage(page, -1)} title={tr('위로')} aria-label={tr('{title} 위로 옮기기', { title: page.title })}><Icon name="up" size={12} /></button>
@@ -778,15 +784,22 @@
       <StateBox kind="loading" title={tr('문서 불러오는 중…')} />
     {:else if current && editId === current.id}
       <header class="doc-head">
-        <input
-          class="title"
-          bind:value={draftTitle}
-          oninput={onEdit}
-          placeholder={tr('제목 없는 문서')}
-          aria-label={tr('문서 제목')}
-          bind:this={titleEl}
-          use:emojiInput
-        />
+        <!-- A text box cannot hold a picture: while it is not being typed in, a title with an
+             icon is drawn over it. -->
+        <div class="title-box" class:drawn={titleDrawn}>
+          <input
+            class="title"
+            bind:value={draftTitle}
+            oninput={onEdit}
+            onfocus={() => (titleFocused = true)}
+            onblur={() => (titleFocused = false)}
+            placeholder={tr('제목 없는 문서')}
+            aria-label={tr('문서 제목')}
+            bind:this={titleEl}
+            use:emojiInput
+          />
+          {#if titleDrawn}<div class="title title-drawn" aria-hidden="true"><TitleText text={draftTitle} /></div>{/if}
+        </div>
         <div class="doc-meta">
           {#if current.parent_id === null}
             <label class="docno" title={tr('문서 번호의 머리글입니다. 하위 문서는 여기에 -1, -1-2 처럼 이어서 번호가 붙습니다.')}>
@@ -1164,6 +1177,20 @@
     font-size: 21px;
     font-weight: 800;
     letter-spacing: -0.02em;
+  }
+  .title-box {
+    position: relative;
+  }
+  .title-box.drawn input {
+    color: transparent;
+  }
+  .title-drawn {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    pointer-events: none;
   }
   .title::placeholder {
     color: var(--text-3);

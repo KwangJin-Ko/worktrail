@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from './TitleText.svelte';
   // The shared properties panel: one component for every item kind (design section 9).
   // Each control saves on commit with If-Match; a conflict reloads the server's version.
   // Text and time controls commit when the owner leaves them (or presses Enter), so one edit is one PATCH.
@@ -615,7 +616,7 @@
                     href={e.local_date ? `/journal/${e.local_date}?item=${encodeURIComponent(e.id)}` : '/journal'}
                     >{fmtDateTime(e.start_at, zone) || tr('일지')}</a
                   >
-                  <span class="grow">{e.title || tr('(제목 없음)')}</span>
+                  <span class="grow"><TitleText text={e.title || tr('(제목 없음)')} /></span>
                   <span class="muted">{fmtMinutes(e.active_minutes)}</span>
                 </li>
               {/each}

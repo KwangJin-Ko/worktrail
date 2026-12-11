@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from './TitleText.svelte';
   import type { SearchResult } from '../lib/types';
   import { KIND_LABEL, SOURCE_LABEL, WORK_STATE_LABEL, itemHref, codeOf } from '../lib/labels';
   import { cleanSnippet, snippetToHtml } from '../lib/snippet';
@@ -18,7 +19,7 @@
 <a class="row-link" class:active class:compact href={itemHref(item)} aria-current={active ? 'true' : undefined}>
   <span class={`badge kind k-${item.kind}`}>{KIND_LABEL[item.kind]}</span>
   <span class="main">
-    <span class="title">{#if codeOf(item)}<span class="code">{codeOf(item)}</span> {/if}{item.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[item.kind].toLowerCase() })}</span>
+    <span class="title">{#if codeOf(item)}<span class="code">{codeOf(item)}</span> {/if}<TitleText text={item.title || tr('(제목 없는 {kind})', { kind: KIND_LABEL[item.kind].toLowerCase() })} /></span>
     {#if html}
       <!-- eslint-disable-next-line svelte/no-at-html-tags -->
       <span class="snippet">{@html html}</span>

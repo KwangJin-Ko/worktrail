@@ -1,5 +1,9 @@
 // ":낱말" in a plain text box (a document's title) offers the same icons as the editor does.
 // A Svelte action: <input use:emojiInput />.
+// The owner's own icons come first; one is put in as ":name:" and drawn as a picture where the
+// title is shown.
+import type { CustomIcon } from './api';
+import { ownIcons, refreshIcons } from './icons.svelte';
 import { findEmoji, type Emoji } from './wysiwyg/emoji';
 import './wysiwyg/editor.css';
 
@@ -9,21 +13,26 @@ export function emojiTrigger(text: string, caret: number): { query: string; from
   return m ? { query: m[1], from: caret - m[1].length - 1 } : null;
 }
 
+type Row = { icon: CustomIcon } | { emoji: Emoji };
+const textOf = (r: Row): string => ('icon' in r ? `:${r.icon.name}:` : r.emoji.ch);
+
 export function emojiInput(input: HTMLInputElement): { destroy(): void } {
   let box: HTMLDivElement | null = null;
-  let rows: Emoji[] = [];
+  let rows: Row[] = [];
   let active = 0;
   let from = 0;
+  let known = 0;
 
   const close = (): void => {
     box?.remove();
     box = null;
     rows = [];
   };
-  const pick = (e: Emoji): void => {
+  const pick = (r: Row): void => {
     const caret = input.selectionStart ?? input.value.length;
-    input.value = `${input.value.slice(0, from)}${e.ch}${input.value.slice(caret)}`;
-    const at = from + e.ch.length;
+    const put = textOf(r);
+    input.value = `${input.value.slice(0, from)}${put}${input.value.slice(caret)}`;
+    const at = from + put.length;
     input.setSelectionRange(at, at);
     close();
     // bind:value and the save follow the input event
@@ -45,7 +54,16 @@ export function emojiInput(input: HTMLInputElement): { destroy(): void } {
         row.setAttribute('aria-selected', String(i === active));
         const l = document.createElement('span');
         l.className = 'l';
-        l.textContent = `${e.ch}  ${e.name}`;
+        if ('icon' in e) {
+          const pic = document.createElement('img');
+          pic.className = 'i';
+          pic.src = e.icon.url;
+          pic.alt = '';
+          row.append(pic);
+          l.textContent = e.icon.name;
+        } else {
+          l.textContent = `${e.emoji.ch}  ${e.emoji.name}`;
+        }
         row.append(l);
         // mousedown, so the box does not lose the focus first
         row.addEventListener('mousedown', (ev) => {
@@ -61,8 +79,17 @@ export function emojiInput(input: HTMLInputElement): { destroy(): void } {
   };
   const update = (): void => {
     const t = input.selectionStart === input.selectionEnd ? emojiTrigger(input.value, input.selectionStart ?? 0) : null;
-    const found = t ? findEmoji(t.query) : [];
-    if (!t || found.length === 0) return close();
+    if (!t) return close();
+    // Asked for again when a list opens, so an icon registered a moment ago is there.
+    if ([...t.query].length === 1) void refreshIcons().then((l) => l.length !== known && box && update());
+    const k = t.query.normalize('NFC').toLowerCase();
+    const icons = ownIcons();
+    known = icons.length;
+    const found: Row[] = [
+      ...icons.filter((i) => i.name.toLowerCase().includes(k)).slice(0, 5).map((icon) => ({ icon })),
+      ...findEmoji(t.query).map((emoji) => ({ emoji })),
+    ];
+    if (found.length === 0) return close();
     rows = found;
     from = t.from;
     active = Math.min(active, rows.length - 1);

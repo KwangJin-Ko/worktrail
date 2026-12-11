@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TitleText from '../components/TitleText.svelte';
   import { APP_NAME } from '../lib/brand';
   // 타임테이블: day/week time grid. Planned blocks are created by drag-select and can be moved and
   // resized; recorded session spans are drawn beside them as "실제" and cannot be dragged.
@@ -309,14 +310,14 @@
         {@const what = ext.actual ? `${tr('실제')} ` : ext.kind === 'entry' ? `${tr('기록')} ` : ''}
         <div class="ev" title={`${what}${time}${ext.joined} ${event.title}${ext.project ? ` · ${ext.project}` : ''}`}>
           {#if size === 'short'}
-            <div class="ev-line" class:tight={boxHeight(event.start.getTime(), event.end.getTime()) < 16}><span class="ev-time">{ext.at ?? hm(event.start)}</span> <span class="ev-title">{event.title}</span></div>
+            <div class="ev-line" class:tight={boxHeight(event.start.getTime(), event.end.getTime()) < 16}><span class="ev-time">{ext.at ?? hm(event.start)}</span> <span class="ev-title"><TitleText text={String(event.title)} /></span></div>
           {:else if size === 'full'}
             {@const room = eventFit(event.start.getTime(), event.end.getTime(), !!ext.project)}
             <div class="ev-time">
               {#if ext.actual}<span class="ev-tag">{tr('실제')}</span>{:else if ext.kind === 'entry'}<span class="ev-tag">{tr('기록')}</span>{/if}
               {time}
             </div>
-            <div class="ev-title clamp" style:-webkit-line-clamp={room.lines}>{event.title}</div>
+            <div class="ev-title clamp" style:-webkit-line-clamp={room.lines}><TitleText text={String(event.title)} /></div>
             {#if room.project}<div class="ev-project">{ext.project}</div>{/if}
           {/if}
         </div>
