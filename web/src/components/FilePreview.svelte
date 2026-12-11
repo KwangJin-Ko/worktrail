@@ -24,7 +24,6 @@
     const f = file;
     text = null;
     note = '';
-    if (docUrl) URL.revokeObjectURL(docUrl);
     docUrl = null;
     if (!f) return;
     if (dialog && !dialog.open) dialog.showModal();
@@ -40,7 +39,9 @@
       loading = true;
       fetch(`/files/${f.id}/preview`, { credentials: 'include', signal: ctl.signal })
         .then(async (r) => {
-          if (r.ok) docUrl = URL.createObjectURL(await r.blob());
+          // The frame gets the address itself (the browser has the answer by now): a PDF handed
+          // over as a blob is not shown by every browser's PDF viewer.
+          if (r.ok) docUrl = `/files/${f.id}/preview`;
           else note = ((await r.json().catch(() => null)) as { message?: string } | null)?.message ?? tr('미리보기를 만들지 못했습니다.');
         })
         .catch(() => !ctl.signal.aborted && (note = tr('미리보기를 불러오지 못했습니다.')))
