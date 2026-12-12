@@ -4218,7 +4218,7 @@ dependencies = [
 
 [[package]]
 name = "workspace-desktop"
-version = "0.2.1"
+version = "0.2.2"
 dependencies = [
  "self-replace",
  "serde",
