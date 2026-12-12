@@ -446,6 +446,127 @@ pub fn wiki_links(body: &str) -> Vec<String> {
     out
 }
 
+/// A body in which every `[[old]]`, `[[old|label]]` and `[[old#heading]]` names `new` instead;
+/// `None` when nothing in it names `old`. Code (fenced blocks and `inline spans`) is left alone.
+pub fn retarget_wiki_links(body: &str, old: &str, new: &str) -> Option<String> {
+    let old = nfc_string(old.trim());
+    if old.is_empty() || !body.contains("[[") {
+        return None;
+    }
+    let mut out = String::with_capacity(body.len() + 16);
+    let mut changed = false;
+    let mut fence: Option<(char, usize)> = None;
+    for line in body.split_inclusive('\n') {
+        let lead = line.trim_start();
+        let mark = lead.chars().next().filter(|c| *c == '`' || *c == '~');
+        let run = mark.map_or(0, |m| lead.chars().take_while(|c| *c == m).count());
+        if let Some((m, n)) = fence {
+            if mark == Some(m) && run >= n && lead[run..].trim().is_empty() {
+                fence = None;
+            }
+            out.push_str(line);
+            continue;
+        }
+        if run >= 3 && line.len() - lead.len() <= 3 {
+            fence = mark.map(|m| (m, run));
+            out.push_str(line);
+            continue;
+        }
+        let mut rest = line;
+        let mut in_code = false;
+        loop {
+            let tick = rest.find('`');
+            let open = if in_code { None } else { rest.find("[[") };
+            match (open, tick) {
+                (Some(o), t) if t.is_none_or(|t| o < t) => {
+                    let after = &rest[o + 2..];
+                    let inner = after.find("]]").map(|c| &after[..c]).filter(|i| !i.contains("[["));
+                    let Some(inner) = inner else {
+                        out.push_str(&rest[..o + 2]);
+                        rest = after;
+                        continue;
+                    };
+                    let (target, label) = inner.split_once('|').map_or((inner, None), |(t, l)| (t, Some(l)));
+                    let whole = nfc_string(target.trim());
+                    let heading = target.split_once('#').filter(|(t, _)| nfc_string(t.trim()) == old).map(|(_, h)| h);
+                    out.push_str(&rest[..o]);
+                    if whole == old || heading.is_some() {
+                        out.push_str("[[");
+                        out.push_str(new);
+                        if whole != old && let Some(h) = heading {
+                            out.push('#');
+                            out.push_str(h);
+                        }
+                        if let Some(l) = label {
+                            out.push('|');
+                            out.push_str(l);
+                        }
+                        out.push_str("]]");
+                        changed = true;
+                    } else {
+                        out.push_str(&rest[o..o + 2 + inner.len() + 2]);
+                    }
+                    rest = &after[inner.len() + 2..];
+                }
+                (_, Some(t)) => {
+                    out.push_str(&rest[..=t]);
+                    rest = &rest[t + 1..];
+                    in_code = !in_code;
+                }
+                _ => {
+                    out.push_str(rest);
+                    break;
+                }
+            }
+        }
+    }
+    changed.then_some(out)
+}
+
+/// A document got a new title: the documents that link to it by its old title follow, so
+/// `[[old title]]` in them becomes `[[new title]]`. Only links that led to this document
+/// change (another item of the old title keeps its links).
+async fn follow_rename(conn: &mut SqliteConnection, renamed: &ItemRec, old_title: &str, actor: &str) -> ApiResult<()> {
+    let new_title = renamed.title.trim();
+    // A title that cannot be written inside [[...]] is not written there.
+    if new_title.is_empty() || ["|", "[[", "]]", "\n"].iter().any(|x| new_title.contains(x)) {
+        return Ok(());
+    }
+    let mut sources: Vec<String> = sqlx::query_scalar("SELECT src FROM link WHERE dst = ?1 AND rel = 'mentions'")
+        .bind(&renamed.id)
+        .fetch_all(&mut *conn)
+        .await?;
+    // A link written before its document existed was never recorded. When no other item
+    // carries the old title, every [[old title]] can only have meant this document.
+    let old_nfc = nfc_string(old_title.trim());
+    let namesake: Option<String> = sqlx::query_scalar(RESOLVE_TITLE_SQL).bind(&old_nfc).fetch_optional(&mut *conn).await?;
+    if namesake.is_none() && !old_nfc.is_empty() {
+        let more: Vec<String> = sqlx::query_scalar(
+            "SELECT id FROM item WHERE id <> ?1 AND deleted_at IS NULL AND instr(body_md, '[[') > 0 AND instr(body_md, ?2) > 0",
+        )
+        .bind(&renamed.id)
+        .bind(&old_nfc)
+        .fetch_all(&mut *conn)
+        .await?;
+        for id in more {
+            if !sources.contains(&id) {
+                sources.push(id);
+            }
+        }
+    }
+    for src in sources {
+        let Some(before) = load_by_id(conn, &src).await? else { continue };
+        let Some(body) = retarget_wiki_links(&before.body_md, old_title, new_title) else { continue };
+        let mut after = before.clone();
+        after.body_md = body;
+        after.updated_at = next_stamp(Some(&before.updated_at));
+        write_rev(conn, &before, actor, &after.updated_at).await?;
+        update_item(conn, &mut after, false).await?;
+        sync_mentions(conn, &after).await?;
+    }
+    Ok(())
+}
+
 /// Resolve a `[[target]]` reference by exact title: pages win over other kinds, then the
 /// oldest item. Answered by the partial index `item_title`.
 pub const RESOLVE_TITLE_SQL: &str =
@@ -928,6 +1049,9 @@ pub async fn patch_item_tx(
     if changed.contains(&"body_md") {
         sync_mentions(conn, &rec).await?;
     }
+    if changed.contains(&"title") && nfc_string(old.title.trim()) != nfc_string(rec.title.trim()) {
+        follow_rename(conn, &rec, &old.title, actor).await?;
+    }
     // Document numbers follow the tree: a moved document continues its new parent, and
     // everything below a document continues that document.
     let tag_changed = crate::codes::tag_of(old.props.get()) != crate::codes::tag_of(rec.props.get());
@@ -1347,6 +1471,15 @@ pub async fn merge_pending(State(state): State<AppState>, Path(id): Path<String>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn wiki_links_follow_a_new_title() {
+        let body = "앞 [[설계 메모]] 과 [[ 설계 메모 |메모]] 그리고 [[설계 메모#로그인 처리]], [[설계 메모 2]]\n`[[설계 메모]]` 는 코드\n```\n[[설계 메모]]\n```\n끝 [[설계 메모]]";
+        let want = "앞 [[설계안]] 과 [[설계안|메모]] 그리고 [[설계안#로그인 처리]], [[설계 메모 2]]\n`[[설계 메모]]` 는 코드\n```\n[[설계 메모]]\n```\n끝 [[설계안]]";
+        assert_eq!(retarget_wiki_links(body, "설계 메모", "설계안").as_deref(), Some(want));
+        assert_eq!(retarget_wiki_links("[[다른 문서]] 와 [[ 닫히지 않음", "설계 메모", "설계안"), None);
+        assert_eq!(retarget_wiki_links("[[A#B]]", "A#B", "C").as_deref(), Some("[[C]]"));
+    }
 
     #[test]
     fn wiki_links_are_extracted() {

@@ -661,6 +661,34 @@ async fn validation_conflicts_and_defaults() {
 }
 
 #[tokio::test]
+async fn links_follow_a_document_that_gets_a_new_title() {
+    let t = TestApp::new().await;
+    // Written before the document exists: this link is not recorded anywhere.
+    let early = t.create(json!({"kind": "page", "title": "먼저 쓴 문서", "body_md": "나중에 생길 [[설계 메모]]"})).await;
+    let target = t.create(json!({"kind": "page", "title": "설계 메모"})).await;
+    let src = t
+        .create(json!({"kind": "page", "title": "색인", "body_md": "참고: [[설계 메모]], [[설계 메모#요약|요약]], `[[설계 메모]]`, [[다른 문서]]"}))
+        .await;
+    let renamed = t.patch(&format!("/api/v1/items/{}", id_of(&target)), json!({"title": "설계안"})).await;
+    assert_eq!(renamed.status, StatusCode::OK, "{}", renamed.text);
+
+    let got = t.get(&format!("/api/v1/items/{}", id_of(&src))).await;
+    assert_eq!(got.body["item"]["body_md"], "참고: [[설계안]], [[설계안#요약|요약]], `[[설계 메모]]`, [[다른 문서]]");
+    assert_eq!(got.body["links_out"], json!([{"src": id_of(&src), "dst": id_of(&target), "rel": "mentions"}]));
+    let got = t.get(&format!("/api/v1/items/{}", id_of(&early))).await;
+    assert_eq!(got.body["item"]["body_md"], "나중에 생길 [[설계안]]");
+    // The text before the change is kept in the history of the document that was rewritten.
+    let revs = t.get(&format!("/api/v1/items/{}/revisions", id_of(&src))).await;
+    assert_eq!(revs.status, StatusCode::OK, "{}", revs.text);
+
+    // Two documents of one title: only the links that led to the renamed one follow.
+    let twin = t.create(json!({"kind": "page", "title": "설계안"})).await;
+    t.patch(&format!("/api/v1/items/{}", id_of(&twin)), json!({"title": "둘째 설계안"})).await;
+    let got = t.get(&format!("/api/v1/items/{}", id_of(&src))).await;
+    assert_eq!(got.body["item"]["body_md"], "참고: [[설계안]], [[설계안#요약|요약]], `[[설계 메모]]`, [[다른 문서]]");
+}
+
+#[tokio::test]
 async fn wiki_links_become_mentions() {
     let t = TestApp::new().await;
     let target = t.create(json!({"kind": "page", "title": "설계 메모"})).await;

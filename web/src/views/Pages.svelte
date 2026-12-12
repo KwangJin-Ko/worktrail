@@ -353,7 +353,10 @@
       clearStash(id);
       if (editId === id) {
         recovered = null;
-        if (patch.title !== undefined) baseTitle = patch.title;
+        if (patch.title !== undefined) {
+          baseTitle = patch.title;
+          void load();
+        }
         if (patch.body_md !== undefined) baseBody = patch.body_md;
         conflict = null;
         savedAt = updated.updated_at;
@@ -492,8 +495,27 @@
     }
     try {
       replacePage(await api.patchItem(id, { title }, page.updated_at));
+      void afterRename();
     } catch (e) {
       toastError(e, tr('이름을 바꾸지 못했습니다.'));
+    }
+  }
+  /**
+   * A new title is followed by the links to that document: the server rewrote [[old title]] in
+   * the documents that had it. Take over their new state, and the new text of the open one.
+   */
+  async function afterRename(): Promise<void> {
+    await load();
+    const id = editId;
+    if (!id || bodyState !== 'ready' || inFlight || isDirty()) return;
+    try {
+      const { item } = await api.getItem(id);
+      if (editId !== id || inFlight || isDirty() || norm(item.body_md) === baseBody) return;
+      replacePage(item);
+      draftBody = item.body_md;
+      baseBody = norm(item.body_md);
+    } catch {
+      // The open document is as it was; the next save says so if it is behind.
     }
   }
 
