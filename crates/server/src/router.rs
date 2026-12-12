@@ -21,6 +21,9 @@ use std::sync::Arc;
 use tower_http::compression::CompressionLayer;
 use tower_layer::Layer;
 
+/// The largest request body the API and the MCP endpoint read (axum's default is 2 MB).
+const API_BODY_LIMIT: usize = 8 * 1024 * 1024;
+
 #[derive(Clone)]
 pub struct AppState {
     pub cfg: Arc<Config>,
@@ -178,7 +181,7 @@ pub fn build_app(state: AppState) -> Router {
         )
         .fallback(api_not_found)
         // A batch of hook events or a long page can exceed axum's 2 MB default.
-        .layer(DefaultBodyLimit::max(8 * 1024 * 1024))
+        .layer(DefaultBodyLimit::max(API_BODY_LIMIT))
         .layer(middleware::from_fn(api_etag))
         .layer(middleware::from_fn_with_state(state.clone(), auth::require_auth));
 
@@ -191,7 +194,13 @@ pub fn build_app(state: AppState) -> Router {
 
     let routed = Router::new()
         .nest("/api/v1", api)
-        .route("/mcp", post(mcp_http::post).fallback(mcp_http::method_not_allowed))
+        // A document's whole body may come in one tool call: the same room as the API gives.
+        .route(
+            "/mcp",
+            post(mcp_http::post)
+                .fallback(mcp_http::method_not_allowed)
+                .layer(DefaultBodyLimit::max(API_BODY_LIMIT)),
+        )
         // Clients probing for OAuth metadata must get "there is none", not the SPA page.
         .route("/.well-known/{*rest}", axum::routing::any(api_not_found))
         .fallback(static_files::serve)

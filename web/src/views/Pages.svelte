@@ -13,6 +13,7 @@
   import { hasTitleIcon } from '../lib/title-icons';
   import { ancestorIds, buildTree, canMove, dropZone, flattenTree, siblingsOf, subtreeIds } from '../lib/tree';
   import { planDrop } from '../lib/board';
+  import { holdsTexts, leaveSaveBase, pendingText, repeatOnConflict, sameTitle, stampFollows, takeOver, textsMatch, type TakeOver, type TextPatch, type Texts } from '../lib/doc-sync';
   import { scrollToHeading } from '../lib/heading-links';
   import { navigate, router } from '../lib/router.svelte';
   import { toast, toastError, tz } from '../lib/stores.svelte';
@@ -56,13 +57,36 @@
   // What the server has as far as we know; "dirty" is measured against this, not against the list.
   let baseTitle = '';
   let baseBody = '';
+  // The server version (its updated_at) the base title and body are from. The open page is saved
+  // on top of this one, not of whatever the list knows: the list also follows other fields, and a
+  // text that was changed elsewhere has to meet a conflict instead of being written over.
+  let textStamp: string | null = null;
+  let syncing = false;
   let saveState = $state<'saved' | 'dirty' | 'saving' | 'error' | 'conflict'>('saved');
   let saveError = $state('');
   let savedAt = $state<string | null>(null);
   let conflict = $state<Item | null>(null);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let inFlight = false;
-  let flightDone: Promise<void> = Promise.resolve();
+  // Every opening of a page is a visit. A save belongs to the visit it was sent from: when the
+  // page was left and opened again before the answer, the drafts and bases are those of the new
+  // visit, and the answer is a version of the server like any other.
+  let visit = 0;
+  // The save that is running, or the one that ran last: of which page and visit, what it sent on
+  // top of which version, and the server's answer (null: it failed). A save of a page that is
+  // being left builds on this (see flush).
+  interface Flight {
+    id: string;
+    visit: number;
+    patch: TextPatch;
+    on: string;
+    saved: Item | null;
+  }
+  let flightDone: Promise<Flight | null> = Promise.resolve(null);
+  // Where a word is being composed right now (Hangul, kana: the input method still holds its last
+  // letters), from compositionstart to compositionend in the title or the body. Such a word is not
+  // replaced by a version from elsewhere (takeOver in lib/doc-sync).
+  let composingIn: EventTarget | null = null;
   let titleEl: HTMLInputElement | undefined = $state();
   let editorRef = $state<{ flush: () => void } | null>(null);
   // Edits of this page that could not be saved earlier (conflict, server unreachable, tab closed).
@@ -103,7 +127,8 @@
     at: string;
   }
   const memoryStash = new Map<string, Stash>();
-  function stashDraft(id: string, patch: { title?: string; body_md?: string }): void {
+  /** Keeps a copy and returns its time, by which the save that covers it removes that copy and no later one. */
+  function stashDraft(id: string, patch: TextPatch): string {
     const entry: Stash = { ...patch, at: new Date().toISOString() };
     memoryStash.set(id, entry);
     try {
@@ -111,6 +136,11 @@
     } catch {
       /* storage unavailable: the copy in memory still covers this visit */
     }
+    return entry.at;
+  }
+  /** Remove the copy a save has covered: the one it knew of. A copy kept later holds newer text and stays. */
+  function clearStashOf(id: string, keptAt: string | undefined): void {
+    if (readStash(id)?.at === keptAt) clearStash(id);
   }
   function readStash(id: string): Stash | null {
     const inMemory = memoryStash.get(id);
@@ -156,7 +186,10 @@
       }
       pages = list;
     } catch (e) {
-      loadError = e;
+      // Only the first load has nothing else to show. A reload also runs unasked (when the tab
+      // is looked at again, and now and then): if one fails, the list that is there stays, and
+      // the next reload brings the news.
+      if (pages === null) loadError = e;
     }
   }
   $effect(() => {
@@ -225,12 +258,14 @@
     untrack(() => {
       if (!loaded || editId === id) return;
       flush();
+      visit += 1;
       const page = pages?.find((p) => p.id === id) ?? null;
       editId = page ? page.id : null;
       draftTitle = page?.title ?? '';
       draftBody = '';
       baseTitle = norm(draftTitle);
       baseBody = '';
+      textStamp = null;
       bodyState = 'loading';
       bodyError = null;
       recovered = null;
@@ -258,9 +293,15 @@
       // A title typed while loading stays in the draft. Do not step back behind a save that
       // finished while this GET was on its way.
       const known = pages?.find((p) => p.id === id);
-      if (!known || Date.parse(item.updated_at) >= Date.parse(known.updated_at)) replacePage(item);
+      if (!known || Date.parse(item.updated_at) >= Date.parse(known.updated_at)) {
+        replacePage(item);
+        // The list may be older than this answer: a title that was not touched follows it.
+        if (norm(draftTitle) === baseTitle) draftTitle = item.title;
+        baseTitle = norm(item.title);
+      }
       draftBody = item.body_md;
       baseBody = norm(item.body_md);
+      textStamp = item.updated_at;
       bodyState = 'ready';
       offerStash(id);
     } catch (e) {
@@ -275,7 +316,7 @@
     if (!kept) return;
     const differs =
       (kept.body_md !== undefined && norm(kept.body_md) !== baseBody) ||
-      (kept.title !== undefined && norm(kept.title) !== baseTitle);
+      (kept.title !== undefined && !sameTitle(kept.title, baseTitle));
     if (differs) recovered = kept;
     else clearStash(id);
   }
@@ -295,17 +336,22 @@
     const { body_md: _body, facts: _facts, ...lite } = item as Item;
     return lite;
   }
+  // The rules for what counts as unsaved, when a save may be repeated and when a version of the
+  // server is taken over are in lib/doc-sync (with their tests); here they meet the state.
+  const drafts = (): Texts => ({ title: draftTitle, body: draftBody });
+  const bases = (): Texts => ({ title: baseTitle, body: baseBody });
   /** The fields that differ from what the server has, or null when nothing does. */
-  function pendingPatch(): { title?: string; body_md?: string } | null {
-    const title = norm(draftTitle);
-    const body = norm(draftBody);
-    const patch: { title?: string; body_md?: string } = {};
-    if (title !== baseTitle) patch.title = title;
-    // Never send a body before it was loaded: the draft is still empty then.
-    if (bodyState === 'ready' && body !== baseBody) patch.body_md = body;
-    return Object.keys(patch).length > 0 ? patch : null;
+  function pendingPatch(): TextPatch | null {
+    // Never a body before it was loaded: the draft is still empty then.
+    return pendingText(drafts(), bases(), bodyState === 'ready');
   }
+  /**
+   * Whether something here is not on the server. The editor reports a change of a long document
+   * only after a short pause in the typing: ask it first, so that no "nothing is unsaved" misses
+   * the keys of the last moment.
+   */
   function isDirty(): boolean {
+    editorRef?.flush();
     return pendingPatch() !== null;
   }
 
@@ -317,7 +363,113 @@
       if (i >= 0) pages.splice(i, 1);
     } else if (i >= 0) pages[i] = updated;
     else pages.push(updated);
+    // The same texts on a newer version (another field was changed): the open page is saved on top of that one.
+    if (updated.id === editId && 'body_md' in item && bodyState === 'ready' && sameText(item) && (!textStamp || Date.parse(item.updated_at) > Date.parse(textStamp))) {
+      textStamp = item.updated_at;
+    }
   }
+  /** Whether the server's title and body are the ones the drafts of the open page started from. */
+  function sameText(item: Item): boolean {
+    return textsMatch(item, bases());
+  }
+  /** The open page starts over from this version of the server; what was drafted here is dropped. */
+  function adopt(item: Item): void {
+    replacePage(item);
+    // The same title stays in its box as it was typed: a space at its end is not on the server,
+    // and the word that is to follow it must not be glued to the one before.
+    if (!sameTitle(draftTitle, item.title)) draftTitle = item.title;
+    draftBody = item.body_md;
+    baseTitle = norm(item.title);
+    baseBody = norm(draftBody);
+    textStamp = item.updated_at;
+    bodyState = 'ready';
+  }
+  /**
+   * What to do with a version of the open page that came from the server: nothing, save on top
+   * of it from now on, or start over from it (takeOver in lib/doc-sync).
+   */
+  function facing(item: Item): TakeOver {
+    // Typing the editor has not reported yet is unsaved text too.
+    editorRef?.flush();
+    return takeOver({ draft: drafts(), base: bases(), bodyReady: bodyState === 'ready', stamp: textStamp, item, composing: composing() });
+  }
+  /** Whether a word is being composed in the title or the body (see composingIn). */
+  function composing(): boolean {
+    const at = composingIn;
+    const now = document.activeElement;
+    // An end that was never reported (the element went away meanwhile) does not count once the
+    // focus is somewhere else.
+    return at instanceof Node && !!now && now.contains(at);
+  }
+  /**
+   * Save a title and/or a body on top of the version they were based on. When the server has a
+   * newer version in which the texts being saved are still the ones they were based on (another
+   * field was changed: a tag, the state, the place in the tree, here or in another tab), nothing
+   * is written over and the save is repeated on top of that version.
+   */
+  async function patchText(id: string, patch: TextPatch, stamp: string, base: Texts): Promise<Item> {
+    try {
+      return await api.patchItem(id, patch, stamp);
+    } catch (e) {
+      const cur = e instanceof ApiError && e.code === 'conflict' ? e.current : undefined;
+      if (cur && repeatOnConflict(patch, cur, base)) return await api.patchItem(id, patch, cur.updated_at);
+      throw e;
+    }
+  }
+  /**
+   * Take over what was changed elsewhere: by Claude through its tools, in another tab, by a rename
+   * that rewrote links in this document. Only while nothing here is unsaved: an unsaved edit meets
+   * the change at its save. True when the open page was replaced.
+   */
+  async function syncOpen(): Promise<boolean> {
+    const id = editId;
+    if (!id || syncing || bodyState !== 'ready' || inFlight || saveState === 'conflict' || isDirty()) return false;
+    syncing = true;
+    try {
+      const { item } = await api.getItem(id);
+      if (editId !== id || bodyState !== 'ready' || inFlight) return false;
+      const what = facing(item);
+      // The same texts on a newer version: replacePage moves the version the next save goes on top of.
+      if (what === 'restamp') replacePage(item);
+      if (what !== 'adopt') return false;
+      adopt(item);
+      savedAt = null;
+      return true;
+    } catch {
+      // The open document is as it was; the next save says so if it is behind.
+      return false;
+    } finally {
+      syncing = false;
+    }
+  }
+  // Changes made elsewhere reach the open document without a reload: when the tab is looked at
+  // again, and every few seconds while it is in view (Claude may be editing it right now).
+  const SYNC_MS = 5000;
+  $effect(() => {
+    let last = 0;
+    let ticks = 0;
+    const list = async (): Promise<void> => {
+      if (!dragId && !renamingId && !creating) await load();
+    };
+    const back = (): void => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 1000) return;
+      last = Date.now();
+      void list().then(() => syncOpen());
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      ticks += 1;
+      // New and renamed documents show up in the list: at once after a change here, else now and then.
+      void syncOpen().then((changed) => (changed || ticks % 6 === 0 ? list() : undefined));
+    }, SYNC_MS);
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+    };
+  });
 
   function onEdit(): void {
     if (saveState !== 'conflict') saveState = 'dirty';
@@ -345,26 +497,57 @@
     }
     inFlight = true;
     saveState = 'saving';
-    let done: () => void = () => {};
-    flightDone = new Promise<void>((resolve) => (done = resolve));
+    // "Overwrite with mine" goes on top of the version the conflict was shown for, and is not repeated.
+    const forced = overwrite && conflict ? conflict.updated_at : null;
+    const on = forced ?? textStamp ?? page.updated_at;
+    // A copy that is kept now is covered by this save; one kept while it is on its way holds newer text.
+    const keptAt = readStash(id)?.at;
+    const during = visit;
+    let done: (flight: Flight) => void = () => {};
+    let saved: Item | null = null;
+    flightDone = new Promise<Flight>((resolve) => (done = resolve));
     try {
-      const updated = await api.patchItem(id, patch, overwrite && conflict ? conflict.updated_at : page.updated_at);
+      const updated = forced ? await api.patchItem(id, patch, on) : await patchText(id, patch, on, bases());
+      saved = updated;
       replacePage(updated);
-      clearStash(id);
-      if (editId === id) {
+      clearStashOf(id, keptAt);
+      if (editId === id && visit !== during) {
+        // The page was left and opened again while this save was on its way. The bases are those
+        // of the new visit (its body may have been loaded before the save landed): moving them to
+        // what was sent would make the text on screen look like an edit that takes it back.
+        if (facing(updated) === 'adopt') adopt(updated);
+      } else if (editId === id) {
+        // What was typed while the request was on its way has to count below: a draft with keys
+        // the editor has not reported yet is not one that may follow the server.
+        editorRef?.flush();
         recovered = null;
         if (patch.title !== undefined) {
           baseTitle = patch.title;
           void load();
+        } else if (sameTitle(draftTitle, baseTitle)) {
+          // Not saved here and not being typed: it follows what the server has (a rename
+          // elsewhere). The same title stays in its box as it was typed (a space at its end).
+          if (!sameTitle(draftTitle, updated.title)) draftTitle = updated.title;
+          baseTitle = norm(updated.title);
         }
         if (patch.body_md !== undefined) baseBody = patch.body_md;
+        else if (bodyState === 'ready' && norm(draftBody) === baseBody && !composing()) {
+          // (not under a word that is still being composed: see composingIn)
+          draftBody = updated.body_md;
+          baseBody = norm(updated.body_md);
+        }
+        // The version follows only together with the texts. A text that was not part of this
+        // save and was changed elsewhere while its draft was being typed keeps the old version:
+        // its own save is refused then and ends as a conflict, instead of writing over the change.
+        if (stampFollows(patch, updated, bases())) textStamp = updated.updated_at;
         conflict = null;
         savedAt = updated.updated_at;
         saveState = isDirty() ? 'dirty' : 'saved';
         if (saveState === 'dirty') onEdit();
       }
     } catch (e) {
-      if (editId !== id) {
+      if (editId !== id || visit !== during) {
+        // (flush() kept a copy when the page was left, and says what became of it)
         toastError(e, tr('이전 문서를 저장하지 못했습니다.'));
       } else if (e instanceof ApiError && e.code === 'conflict' && e.current) {
         conflict = e.current;
@@ -375,7 +558,7 @@
       }
     } finally {
       inFlight = false;
-      done();
+      done({ id, visit: during, patch, on, saved });
     }
   }
 
@@ -391,27 +574,39 @@
     const patch = pendingPatch();
     if (!id || !patch) return;
     const name = norm(draftTitle) || tr('제목 없는 문서');
-    stashDraft(id, patch);
+    const keptAt = stashDraft(id, patch);
     if (saveState === 'conflict') {
       toast(tr('‘{name}’ 의 수정은 충돌 때문에 저장되지 않았습니다. 내용은 보관해 두었고, 그 문서를 다시 열면 되살릴 수 있습니다.', { name }), 'error');
       return;
     }
-    void flightDone.then(() => {
+    // As they are now: by the time the save is sent, another page may be open.
+    const stamp = textStamp;
+    const base = bases();
+    const flying = inFlight;
+    const during = visit;
+    void flightDone.then((flown) => {
       const page = pages?.find((p) => p.id === id);
       if (!page) return;
-      api.patchItem(id, patch, page.updated_at).then(
+      // A save of this visit that was on its way and went through has moved the version to its
+      // answer. After one that failed, the list is no measure: it may already know the version
+      // that made it fail, and on top of that one this text would write over what was changed
+      // elsewhere. leaveSaveBase picks the version; the server refuses what is behind.
+      const mine = flying && flown?.id === id && flown.visit === during ? flown : null;
+      if (mine?.saved && holdsTexts(mine.saved, patch)) {
+        // Nothing was typed after that save was sent: it stored all of it.
+        clearStashOf(id, keptAt);
+        if (editId === id && recovered?.at === keptAt) recovered = null;
+        return;
+      }
+      const on = leaveSaveBase({ patch, flight: mine, stamp, base, listed: page.updated_at });
+      patchText(id, patch, on.stamp, on.base).then(
         (updated) => {
           replacePage(updated);
-          clearStash(id);
+          clearStashOf(id, keptAt);
           if (editId === id) {
             // The owner came back before this save had finished: the body loaded meanwhile may be the old one.
-            recovered = null;
-            if (bodyState === 'ready' && !isDirty()) {
-              draftTitle = updated.title;
-              draftBody = updated.body_md;
-              baseTitle = norm(draftTitle);
-              baseBody = norm(draftBody);
-            }
+            if (recovered?.at === keptAt) recovered = null;
+            if (facing(updated) === 'adopt') adopt(updated);
           }
         },
         (e) => {
@@ -427,14 +622,9 @@
 
   function takeServerVersion(): void {
     if (!conflict) return;
-    replacePage(conflict);
     clearStash(conflict.id);
     recovered = null;
-    draftTitle = conflict.title;
-    draftBody = conflict.body_md;
-    baseTitle = norm(draftTitle);
-    baseBody = norm(draftBody);
-    bodyState = 'ready';
+    adopt(conflict);
     conflict = null;
     saveState = 'saved';
   }
@@ -506,17 +696,7 @@
    */
   async function afterRename(): Promise<void> {
     await load();
-    const id = editId;
-    if (!id || bodyState !== 'ready' || inFlight || isDirty()) return;
-    try {
-      const { item } = await api.getItem(id);
-      if (editId !== id || inFlight || isDirty() || norm(item.body_md) === baseBody) return;
-      replacePage(item);
-      draftBody = item.body_md;
-      baseBody = norm(item.body_md);
-    } catch {
-      // The open document is as it was; the next save says so if it is behind.
-    }
+    await syncOpen();
   }
 
   async function movePage(id: string, parentId: string | null): Promise<void> {
@@ -670,10 +850,13 @@
     }
   }
   function onbeforeunload(e: BeforeUnloadEvent): void {
-    editorRef?.flush();
     if (editId && (isDirty() || inFlight)) {
-      // flush() also keeps a copy in localStorage, in case the tab closes before the save lands.
-      flush();
+      // A copy in localStorage, in case the tab closes before the save lands; the save removes it.
+      const patch = pendingPatch();
+      if (patch) stashDraft(editId, patch);
+      // The page is not left yet, and the owner may answer "stay": the ordinary save, which
+      // moves the bases and the version with its answer (flush() is for a page that is left).
+      void save();
       e.preventDefault();
     }
   }
@@ -810,7 +993,7 @@
     {/if}
   </aside>
 
-  <section class="doc">
+  <section class="doc" oncompositionstart={(e) => (composingIn = e.target)} oncompositionend={() => (composingIn = null)}>
     {#if pages === null && !loadError}
       <StateBox kind="loading" title={tr('문서 불러오는 중…')} />
     {:else if current && editId === current.id}
@@ -989,11 +1172,9 @@
     itemId={current.id}
     onclose={() => {}}
     onchange={(item) => {
-      replacePage(item);
-      if (item.id === editId && !isDirty()) {
-        draftTitle = item.title;
-        baseTitle = norm(item.title);
-      }
+      // The panel changes other fields; its history can bring back another title and body.
+      if (item.id === editId && !inFlight && facing(item) === 'adopt') adopt(item);
+      else replacePage(item);
     }}
     ondeleted={(id) => {
       // Sub-pages go to the trash with their parent.
@@ -1015,12 +1196,7 @@
     itemId={current.id}
     onclose={() => (showHistory = false)}
     onrestored={(item) => {
-      replacePage(item);
-      draftTitle = item.title;
-      draftBody = item.body_md;
-      baseTitle = norm(draftTitle);
-      baseBody = norm(draftBody);
-      bodyState = 'ready';
+      adopt(item);
       conflict = null;
       recovered = null;
       clearStash(item.id);

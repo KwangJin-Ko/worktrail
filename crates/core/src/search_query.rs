@@ -72,11 +72,18 @@ impl SearchPlan {
 
 /// Parse a raw query string.
 pub fn parse_query(raw: &str) -> SearchPlan {
+    parse_query_with(raw, true)
+}
+
+/// Parse a raw query string; with `inline_filters` false, `tag:x` and the like are words to
+/// search for (a caller that has its own arguments for the filters).
+pub fn parse_query_with(raw: &str, inline_filters: bool) -> SearchPlan {
     let normalized = nfc_string(raw);
     let mut plan = SearchPlan::default();
     let mut words: Vec<&str> = Vec::new();
     for word in normalized.split_whitespace() {
-        if let Some((key, value)) = word.split_once(':')
+        if inline_filters
+            && let Some((key, value)) = word.split_once(':')
             && !value.is_empty()
         {
             let slot = match key {
@@ -332,6 +339,9 @@ mod tests {
         assert_eq!(p.filters.source.as_deref(), Some("claude_code"));
         assert_eq!(p.text, "배포");
         // Unknown prefixes and empty values stay ordinary text.
+        let plain = parse_query_with("tag:#회의 배포", false);
+        assert_eq!(plain.filters, InlineFilters::default());
+        assert_eq!(plain.text, "tag:#회의 배포");
         let q = parse_query("http://x tag: std::fmt");
         assert_eq!(q.filters, InlineFilters::default());
         assert_eq!(q.long_terms, vec!["http://x", "tag:", "std::fmt"]);

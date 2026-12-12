@@ -11,7 +11,7 @@ use axum::response::Response;
 use serde::Deserialize;
 use serde_json::json;
 use sqlx::{QueryBuilder, Sqlite, SqlitePool};
-use workspace_core::search_query::{SearchPlan, leading_snippet, make_snippet, parse_query};
+use workspace_core::search_query::{SearchPlan, leading_snippet, make_snippet, parse_query_with};
 use workspace_core::text::nfc_string;
 use workspace_core::time::{day_bounds, fmt_ts, parse_date, parse_ts};
 use workspace_core::{Kind, Source};
@@ -199,11 +199,24 @@ fn snippet_for(rec: &ItemRec, needles: &[&str]) -> String {
 pub async fn search_items(
     pool: &SqlitePool,
     q: &str,
-    mut filters: Filters,
+    filters: Filters,
     limit: i64,
     offset: i64,
 ) -> Result<(Vec<(ItemRec, String)>, i64), sqlx::Error> {
-    let plan = parse_query(q);
+    search_items_with(pool, q, filters, limit, offset, true).await
+}
+
+/// [`search_items`]; with `inline_filters` false, words like `tag:x` in `q` are searched for as
+/// text instead of being taken as filters.
+pub async fn search_items_with(
+    pool: &SqlitePool,
+    q: &str,
+    mut filters: Filters,
+    limit: i64,
+    offset: i64,
+    inline_filters: bool,
+) -> Result<(Vec<(ItemRec, String)>, i64), sqlx::Error> {
+    let plan = parse_query_with(q, inline_filters);
     // Inline filters fill in whatever the URL parameters left open.
     filters.tag = filters.tag.or_else(|| plan.filters.tag.clone());
     filters.project = filters.project.or_else(|| plan.filters.project.clone());

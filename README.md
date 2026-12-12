@@ -3,7 +3,8 @@
 **English** | [한국어](README.ko.md)
 
 A self-hosted notes and work-tracking tool for one person. Run one program on your own server (a PC, a home
-server, a VPS) and use it from a browser. Work done with Claude Code is added to the work journal by itself.
+server, a VPS) and use it from a browser. Work done with Claude Code is added to the work journal by itself,
+and Claude Code can read the documents and the journal and edit documents.
 
 - **Journal**: one page per day. Each Claude Code session becomes an entry automatically.
 - **Documents**: a tree of Markdown documents with a live editor, document numbers, `[[wiki links]]`, file attachments, folding, revisions and a trash.
@@ -190,7 +191,7 @@ curl -fsSL https://raw.githubusercontent.com/KwangJin-Ko/worktrail/main/scripts/
 ```
 
 It asks for the token (what you type is not shown). The script checks the server and the token first, then adds the
-journal tools (MCP server `worktrail`) and the recording hooks to that computer's Claude Code settings. The files it
+worktrail tools (MCP server `worktrail`: writing the journal, reading documents and the journal, editing documents) and the recording hooks to that computer's Claude Code settings. The files it
 changes are `~/.claude.json` and `~/.claude/settings.json`; each is copied to `<name>.before-worktrail` first. Sessions
 opened afterwards pick it up.
 
@@ -222,10 +223,26 @@ The skills answer to Korean phrases and to their slash commands.
 | Add a note to today's journal | `/worktrail-journal:note the note` |
 | Pause / resume recording for this session | `/worktrail-journal:pause`, `/worktrail-journal:pause resume` |
 | Bring in sessions from before the plugin | Say "이전 세션 가져와줘" ("import earlier sessions"), or `/worktrail-journal:import` |
+| Read documents, the journal, tasks | Ask: "find the deployment document in worktrail and read it", "read yesterday's journal and let's go on", "show the tasks in progress" |
+| Edit a document | Ask: "add a row for 12/21 to the table in the schedule document in worktrail", "append this to the retrospective document", "make a new document from these design notes" |
 
 - The server keeps only the start of each prompt, file paths, commands with exit codes, a test summary and commit subjects, and drops the rest.
   Strings that look like secrets are masked before anything is stored.
 - The narrative (summary / what was done / choices and reasons / tests / what is left) is written only when asked for.
+- Reading and editing go through tools of the server (search, the document tree, reading a document, the journal by date,
+  the task list, replacing part of a document, appending / rewriting / renaming, a new document). The plugin does not
+  have to be installed again: after the server runs the new version, sessions **opened from then on** have the tools.
+  Claude Code asks for permission the first time a tool is used.
+- Claude can change **documents only** (journal entries and tasks are read, nothing is deleted). When it gives a
+  document a new title, the `[[links]]` to it in other documents, journal entries and tasks follow, as they do when you
+  rename it yourself. Each change is kept in the document's **history** as "Edited by Claude" and can be undone there,
+  and a document open in the browser shows the new text within seconds. When Claude changes a document you are typing
+  in, you get a conflict notice: neither side is written over silently.
+- To **rewrite a whole document** Claude has to have read it from the first line to the last, and the rewrite is refused
+  when the document changed in between. A document to change is named by its id, its number or its exact title, so
+  text does not land in another document with a similar name.
+- Claude Code on a computer that has a token can read every document and journal entry kept in worktrail. Keep no token
+  on a computer that should not (`token remove`).
 - Every project is recorded by default. Turn a project off on the server:
 
 ```bash
@@ -289,6 +306,10 @@ docs/api-v1.md      server API
 cargo test --workspace
 (cd web && npm run check && npm test)
 ```
+
+`npm run check:sync` (in `web/`) checks in a browser that an open document follows Claude's edits without losing
+what is typed. It writes test documents: run it only against a scratch server (`worktrail serve` on a throwaway data
+directory); the settings it needs are at the top of `web/scripts/doc-sync-check.mjs`.
 
 ## Not verified
 

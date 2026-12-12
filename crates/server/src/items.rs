@@ -12,6 +12,7 @@ use serde_json::value::RawValue;
 use serde_json::{Map, Value, json};
 use sqlx::sqlite::SqliteRow;
 use sqlx::{QueryBuilder, Row, Sqlite, SqliteConnection};
+use std::collections::HashSet;
 use workspace_core::text::nfc_string;
 use workspace_core::time::{fmt_ts, normalize_ts, now_ms, parse_date, parse_ts};
 use workspace_core::{ENTRY_STATUSES, Facts, Kind, LOCKABLE_FIELDS, Link, Rel, Source, TASK_STATUSES};
@@ -448,7 +449,9 @@ pub fn wiki_links(body: &str) -> Vec<String> {
 
 /// A body in which every `[[old]]`, `[[old|label]]` and `[[old#heading]]` names `new` instead;
 /// `None` when nothing in it names `old`. Code (fenced blocks and `inline spans`) is left alone.
-pub fn retarget_wiki_links(body: &str, old: &str, new: &str) -> Option<String> {
+/// `elsewhere`: link targets (as [`wiki_links`] gives them, NFC) that lead to another item
+/// although they begin with `old` and a '#' ("회의 #2" when "회의" is renamed); they stay.
+pub fn retarget_wiki_links(body: &str, old: &str, new: &str, elsewhere: &HashSet<String>) -> Option<String> {
     let old = nfc_string(old.trim());
     if old.is_empty() || !body.contains("[[") {
         return None;
@@ -488,12 +491,19 @@ pub fn retarget_wiki_links(body: &str, old: &str, new: &str) -> Option<String> {
                     };
                     let (target, label) = inner.split_once('|').map_or((inner, None), |(t, l)| (t, Some(l)));
                     let whole = nfc_string(target.trim());
-                    let heading = target.split_once('#').filter(|(t, _)| nfc_string(t.trim()) == old).map(|(_, h)| h);
+                    // The title part ends at a '#', and a title may hold one itself ("회의 #2#머리").
+                    let heading = target
+                        .match_indices('#')
+                        .find(|(i, _)| nfc_string(target[..*i].trim()) == old)
+                        .map(|(i, _)| &target[i + 1..])
+                        .filter(|_| !elsewhere.contains(&whole));
                     out.push_str(&rest[..o]);
                     if whole == old || heading.is_some() {
                         out.push_str("[[");
                         out.push_str(new);
-                        if whole != old && let Some(h) = heading {
+                        if whole != old
+                            && let Some(h) = heading
+                        {
                             out.push('#');
                             out.push_str(h);
                         }
@@ -539,7 +549,10 @@ async fn follow_rename(conn: &mut SqliteConnection, renamed: &ItemRec, old_title
     // A link written before its document existed was never recorded. When no other item
     // carries the old title, every [[old title]] can only have meant this document.
     let old_nfc = nfc_string(old_title.trim());
-    let namesake: Option<String> = sqlx::query_scalar(RESOLVE_TITLE_SQL).bind(&old_nfc).fetch_optional(&mut *conn).await?;
+    let namesake: Option<String> = sqlx::query_scalar(RESOLVE_TITLE_SQL)
+        .bind(&old_nfc)
+        .fetch_optional(&mut *conn)
+        .await?;
     if namesake.is_none() && !old_nfc.is_empty() {
         let more: Vec<String> = sqlx::query_scalar(
             "SELECT id FROM item WHERE id <> ?1 AND deleted_at IS NULL AND instr(body_md, '[[') > 0 AND instr(body_md, ?2) > 0",
@@ -556,7 +569,16 @@ async fn follow_rename(conn: &mut SqliteConnection, renamed: &ItemRec, old_title
     }
     for src in sources {
         let Some(before) = load_by_id(conn, &src).await? else { continue };
-        let Some(body) = retarget_wiki_links(&before.body_md, old_title, new_title) else { continue };
+        let mut elsewhere: HashSet<String> = HashSet::new();
+        for target in wiki_links(&before.body_md) {
+            let whole = nfc_string(&target);
+            if whole != old_nfc && whole.contains('#') && leads_elsewhere(conn, &whole, &old_nfc, &renamed.id).await? {
+                elsewhere.insert(whole);
+            }
+        }
+        let Some(body) = retarget_wiki_links(&before.body_md, old_title, new_title, &elsewhere) else {
+            continue;
+        };
         let mut after = before.clone();
         after.body_md = body;
         after.updated_at = next_stamp(Some(&before.updated_at));
@@ -565,6 +587,58 @@ async fn follow_rename(conn: &mut SqliteConnection, renamed: &ItemRec, old_title
         sync_mentions(conn, &after).await?;
     }
     Ok(())
+}
+
+/// The body of `renamed` with its links to its own old title following the new one; `None` when
+/// it has none (or the new title cannot stand in a link).
+async fn retarget_own_links(conn: &mut SqliteConnection, renamed: &ItemRec, old_title: &str) -> Result<Option<String>, sqlx::Error> {
+    let new_title = renamed.title.trim();
+    if new_title.is_empty() || ["|", "[[", "]]", "\n"].iter().any(|x| new_title.contains(x)) {
+        return Ok(None);
+    }
+    let old_nfc = nfc_string(old_title.trim());
+    let mut elsewhere: HashSet<String> = HashSet::new();
+    for target in wiki_links(&renamed.body_md) {
+        let whole = nfc_string(&target);
+        if whole != old_nfc && whole.contains('#') && leads_elsewhere(conn, &whole, &old_nfc, &renamed.id).await? {
+            elsewhere.insert(whole);
+        }
+    }
+    Ok(retarget_wiki_links(&renamed.body_md, old_title, new_title, &elsewhere))
+}
+
+/// Whether a link target that begins with `old` and a '#' leads to another item than `renamed`:
+/// resolved as [`sync_mentions`] resolves it, the whole target first and then the longest title
+/// cut at a '#', every reading that is tried before `old` itself ("회의 #2#머리" is a heading of
+/// "회의 #2" when that exists, and of "회의" only when it does not).
+async fn leads_elsewhere(conn: &mut SqliteConnection, target: &str, old: &str, renamed: &str) -> Result<bool, sqlx::Error> {
+    let Some(at) = target
+        .match_indices('#')
+        .map(|(i, _)| i)
+        .find(|i| nfc_string(target[..*i].trim()) == old)
+    else {
+        return Ok(false);
+    };
+    let mut titles: Vec<&str> = vec![target.trim()];
+    titles.extend(
+        target
+            .match_indices('#')
+            .map(|(i, _)| i)
+            .filter(|i| *i > at)
+            .map(|i| target[..i].trim()),
+    );
+    for title in titles {
+        let found: Option<String> = sqlx::query_scalar(RESOLVE_TITLE_SQL).bind(title).fetch_optional(&mut *conn).await?;
+        if found.is_some_and(|id| id != renamed) {
+            return Ok(true);
+        }
+    }
+    let by_id_or_code: Option<String> =
+        sqlx::query_scalar("SELECT id FROM item WHERE deleted_at IS NULL AND (id = ?1 OR json_extract(props, '$.code') = ?1) LIMIT 1")
+            .bind(target.trim())
+            .fetch_optional(&mut *conn)
+            .await?;
+    Ok(by_id_or_code.is_some_and(|id| id != renamed))
 }
 
 /// Resolve a `[[target]]` reference by exact title: pages win over other kinds, then the
@@ -603,15 +677,21 @@ pub async fn sync_mentions(conn: &mut SqliteConnection, rec: &ItemRec) -> Result
             .fetch_optional(&mut *conn)
             .await?;
         }
-        // `[[제목#제목 줄]]` points at a heading of the document `제목`.
-        if found.is_none()
-            && let Some((title, _)) = target.split_once('#')
-            && !title.trim().is_empty()
-        {
-            found = sqlx::query_scalar(RESOLVE_TITLE_SQL)
-                .bind(title.trim())
-                .fetch_optional(&mut *conn)
-                .await?;
+        // `[[제목#제목 줄]]` points at a heading of the document `제목`. A title may hold a
+        // '#' itself, so every '#' is tried as the end of the title, the longest title first:
+        // with "회의" and "회의 #2" both there, "회의 #2#머리" is a heading of "회의 #2".
+        if found.is_none() {
+            let cuts: Vec<usize> = target.match_indices('#').map(|(i, _)| i).collect();
+            for at in cuts.into_iter().rev() {
+                let title = target[..at].trim();
+                if title.is_empty() {
+                    continue;
+                }
+                found = sqlx::query_scalar(RESOLVE_TITLE_SQL).bind(title).fetch_optional(&mut *conn).await?;
+                if found.is_some() {
+                    break;
+                }
+            }
         }
         if let Some(dst) = found
             && dst != rec.id
@@ -1015,7 +1095,7 @@ pub async fn patch_item_tx(
         ));
     }
     let mut rec = old.clone();
-    let changed = apply_fields(&mut rec, map, false)?;
+    let mut changed = apply_fields(&mut rec, map, false)?;
     if changed.is_empty() {
         return Ok(old);
     }
@@ -1040,6 +1120,17 @@ pub async fn patch_item_tx(
     }
     if changed.contains(&"props") || changed.contains(&"parent_id") {
         clean_page_code(&mut rec, Some(&old))?;
+    }
+    // A new title: the item's own links to itself ([[old title#heading]] in a table of contents)
+    // follow in this same revision, as those of other items do in theirs (see follow_rename).
+    if changed.contains(&"title")
+        && nfc_string(old.title.trim()) != nfc_string(rec.title.trim())
+        && let Some(body) = retarget_own_links(conn, &rec, &old.title).await?
+    {
+        rec.body_md = body;
+        if !changed.contains(&"body_md") {
+            changed.push("body_md");
+        }
     }
     rec.updated_at = next_stamp(Some(&old.updated_at));
     let at = rec.updated_at.clone();
@@ -1476,9 +1567,30 @@ mod tests {
     fn wiki_links_follow_a_new_title() {
         let body = "앞 [[설계 메모]] 과 [[ 설계 메모 |메모]] 그리고 [[설계 메모#로그인 처리]], [[설계 메모 2]]\n`[[설계 메모]]` 는 코드\n```\n[[설계 메모]]\n```\n끝 [[설계 메모]]";
         let want = "앞 [[설계안]] 과 [[설계안|메모]] 그리고 [[설계안#로그인 처리]], [[설계 메모 2]]\n`[[설계 메모]]` 는 코드\n```\n[[설계 메모]]\n```\n끝 [[설계안]]";
-        assert_eq!(retarget_wiki_links(body, "설계 메모", "설계안").as_deref(), Some(want));
-        assert_eq!(retarget_wiki_links("[[다른 문서]] 와 [[ 닫히지 않음", "설계 메모", "설계안"), None);
-        assert_eq!(retarget_wiki_links("[[A#B]]", "A#B", "C").as_deref(), Some("[[C]]"));
+        let none = HashSet::new();
+        assert_eq!(retarget_wiki_links(body, "설계 메모", "설계안", &none).as_deref(), Some(want));
+        assert_eq!(
+            retarget_wiki_links("[[다른 문서]] 와 [[ 닫히지 않음", "설계 메모", "설계안", &none),
+            None
+        );
+        assert_eq!(retarget_wiki_links("[[A#B]]", "A#B", "C", &none).as_deref(), Some("[[C]]"));
+        // A link that leads to another item stays, though it begins with the old title.
+        let elsewhere = HashSet::from(["회의 #2".to_string()]);
+        assert_eq!(
+            retarget_wiki_links("[[회의]] [[회의 #2]] [[회의#안건]]", "회의", "정기 회의", &elsewhere).as_deref(),
+            Some("[[정기 회의]] [[회의 #2]] [[정기 회의#안건]]")
+        );
+        // A title that holds a '#' itself, with a heading after it.
+        assert_eq!(
+            retarget_wiki_links(
+                "[[쓰기 #2#머리|표시]] [[쓰기 #20#머리]] [[쓰기#머리]]",
+                "쓰기 #2",
+                "쓰기 대상",
+                &none
+            )
+            .as_deref(),
+            Some("[[쓰기 대상#머리|표시]] [[쓰기 #20#머리]] [[쓰기#머리]]")
+        );
     }
 
     #[test]

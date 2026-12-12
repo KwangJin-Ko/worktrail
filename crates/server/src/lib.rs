@@ -24,6 +24,7 @@ pub mod session_narrative;
 pub mod static_files;
 pub mod transcript_import;
 pub mod transcript_parse;
+pub mod workspace_tools;
 
 pub use config::Config;
 pub use router::{AppState, build_app};

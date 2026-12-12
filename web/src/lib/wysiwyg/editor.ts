@@ -33,6 +33,7 @@ import { codeColorsPlugin } from './code-colors';
 import { tableSizes } from './table-size';
 import { quoteKind } from '../quote-kinds';
 import { markdownOfPaste } from './paste-markdown';
+import { caretAfterReplace } from '../doc-sync';
 import { createSuggest, type LinkSource } from './suggest';
 import { isRecordCode, scrollToHeading, wikiParts } from '../heading-links';
 import { fileInfo, linkDecor, shortLinkText } from '../file-links';
@@ -639,8 +640,21 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
       clearTimeout(timer);
       timer = undefined;
       lastEmitted = markdown;
+      const focused = view.hasFocus();
+      const before = view.state.doc;
+      const head = view.state.selection.head;
       // A fresh editor state: the undo history of the replaced version must not bring it back.
       editor.action(replaceAll(markdown, true));
+      if (!focused) return;
+      // The fresh state builds every plugin view again, and Milkdown's own takes the editable
+      // element out of the page while it does: focus and caret are gone. The owner may be in the
+      // middle of the text (a version saved elsewhere is taken over unasked), so both come back,
+      // the caret at the text it was at; keys typed next must not go nowhere.
+      const doc = view.state.doc;
+      const pos = caretAfterReplace(before.content, doc.content, head);
+      // (the document stays as it is, so nothing is reported as an edit)
+      view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(pos))));
+      view.focus();
     },
     flush,
     focus: (at) => {

@@ -138,25 +138,63 @@
     sentTime = {};
   }
 
+  /**
+   * The control that has the focus, when it holds something typed (no longer what it showed of the
+   * item it was filled from), as the way it reads its value off an item; null when there is none.
+   */
+  function typedInFocus(shown: Item): ((it: Item) => string) | null {
+    const el = document.activeElement;
+    const typed = (control: HTMLInputElement | undefined, draft: string, value: (it: Item) => string) =>
+      !!el && el === control && draft !== value(shown) ? value : null;
+    return (
+      typed(elTitle, dTitle, (it) => it.title) ??
+      typed(elProject, dProject, (it) => it.project ?? '') ??
+      typed(elStart, dStart, (it) => toLocalInput(it.start_at, zone)) ??
+      typed(elEnd, dEnd, (it) => toLocalInput(it.end_at, zone))
+    );
+  }
+
   async function load(id: string): Promise<void> {
+    // The item that is already shown may be handed over again: the view around the panel loaded
+    // its list again, or the item was saved there. Then the form stays as it is, with what is
+    // being typed in it, and only takes the newer version (the next save here goes on top of it).
+    const again = detail?.item.id === id;
     error = null;
-    detail = null;
-    fieldError = '';
-    linkError = '';
-    confirmDelete = false;
-    savedAt = null;
+    if (!again) {
+      detail = null;
+      fieldError = '';
+      linkError = '';
+      confirmDelete = false;
+      savedAt = null;
+    }
     try {
       const d = await api.getItem(id);
       if (id !== itemId) return;
+      // What is on screen by now (an earlier load may have been answered meanwhile).
+      const shown = detail?.item.id === id ? detail.item : null;
+      // Not behind a save of this panel that was answered while this was on its way.
+      if (shown && Date.parse(d.item.updated_at) < Date.parse(shown.updated_at)) return;
+      const typed = shown ? typedInFocus(shown) : null;
+      // The field being typed in was changed elsewhere as well (Claude renamed the document, the
+      // title was changed in the view around the panel): the form stays on the version the typing
+      // started from, so that its save is refused and says so (see send) instead of writing over
+      // that change.
+      if (shown && typed && typed(d.item) !== typed(shown)) return;
       detail = d;
-      syncDrafts(d.item, true);
+      // A control with typed text is left alone. One that only has the focus follows like the
+      // others: left with the old value, it would put that back over a change made elsewhere
+      // as soon as the owner leaves it.
+      syncDrafts(d.item, !typed);
     } catch (e) {
-      if (id === itemId) error = e;
+      // A failed reload leaves what is shown; a save says so if it is behind.
+      if (id === itemId && detail?.item.id !== id) error = e;
     }
   }
 
   $effect(() => {
-    void load(itemId);
+    const id = itemId;
+    // Only the id starts a load, not what load() looks at (the item that is shown).
+    untrack(() => void load(id));
     void loadLookups();
   });
 

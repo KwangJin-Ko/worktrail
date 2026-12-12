@@ -27,21 +27,40 @@
   let restoring = $state(false);
   let showSource = $state(false);
 
-  const ACTOR = { user: tr('직접 수정'), hook: tr('자동 기록'), mcp: tr('Claude 채팅') } as const;
+  // `mcp`: written by Claude through the tools of the MCP endpoint.
+  const ACTOR = { user: tr('직접 수정'), hook: tr('자동 기록'), mcp: tr('Claude 가 수정') } as const;
+
+  // The id as a value. A caller may hand it over as a property of an object that is made anew
+  // whenever its list is loaded again (the documents view does, every half minute); read as it
+  // comes, each of those would look like another item and reset the dialog under the owner's hand.
+  const id = $derived(itemId);
+  // Which item the list on screen is of (not reactive: only load() looks at it).
+  let listed: string | null = null;
 
   async function load(): Promise<void> {
+    const of = id;
+    // The same item again (after an error, or handed over again): the list stays on screen and
+    // the row the owner chose stays chosen, so that 복원 restores what is shown.
+    const again = listed === of;
     error = null;
-    revisions = null;
+    if (!again) {
+      revisions = null;
+      selected = null;
+    }
     try {
-      revisions = await api.revisions(itemId);
-      selected = revisions[0] ?? null;
+      const list = await api.revisions(of);
+      if (of !== id) return;
+      const chosen = again ? selected?.id : undefined;
+      revisions = list;
+      listed = of;
+      selected = list.find((r) => r.id === chosen) ?? list[0] ?? null;
     } catch (e) {
-      error = e;
+      if (of === id) error = e;
     }
   }
 
   $effect(() => {
-    void itemId;
+    void id;
     void load();
   });
 
@@ -53,7 +72,7 @@
     if (!selected || restoring) return;
     restoring = true;
     try {
-      const item = await api.restoreRevision(itemId, selected.id);
+      const item = await api.restoreRevision(id, selected.id);
       onrestored(item);
       onclose();
     } catch (e) {

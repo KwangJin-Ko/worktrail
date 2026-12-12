@@ -31,6 +31,7 @@ const en: Record<string, string> = {
   태그: 'Tags',
   '직접 쓴 칸입니다': 'You wrote this entry yourself',
   '직접 수정': 'Edited by hand',
+  'Claude 가 수정': 'Edited by Claude',
   '직접 고친 항목: {fields}. 자동 갱신은 이 항목을 건너뜁니다.': 'Edited by hand: {fields}. Automatic updates skip these fields.',
   '자동 생성': 'Auto-generated',
   '자동으로 기록된 내용입니다. 틀리거나 낙관적일 수 있습니다.': 'Recorded automatically. It may be wrong or too optimistic.',

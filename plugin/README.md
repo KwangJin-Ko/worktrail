@@ -79,9 +79,18 @@ $t = Read-Host "token"; '{"server_token":"' + $t + '"}' | claude plugin configur
 | 오늘 일지에 메모 한 칸 | `/worktrail-journal:note 메모 내용` |
 | 이 세션만 기록 중지 / 다시 시작 | `/worktrail-journal:pause`, `/worktrail-journal:pause resume` |
 | 과거 세션 가져오기 | "이전 세션 가져와줘" 라고 말하거나 `/worktrail-journal:import` |
+| 문서·일지·태스크 읽기 | "worktrail 에서 배포 절차 문서 찾아서 읽어줘", "어제 업무일지 읽어줘", "진행 중인 태스크 보여줘" |
+| 문서 고치기 | "worktrail 의 '일정' 문서 표에 한 줄 추가해줘", "이 내용을 '회고' 문서 끝에 덧붙여줘", "새 문서로 만들어줘" |
 
 서술은 요청할 때만 씁니다. 요청하지 않으면 사실만 쌓이고, 일지 칸에는 프롬프트와 수정 파일, 명령, 테스트
 결과가 정리되어 보입니다.
+
+읽기와 문서 수정은 스킬이 아니라 서버의 도구입니다(`workspace_search`, `doc_list`, `doc_read`, `journal_read`,
+`task_list`, `doc_edit`, `doc_write`, `doc_create`). 도구 목록은 서버가 알려 주므로 플러그인을 다시 설치하지 않아도
+서버를 새 버전으로 바꾼 뒤 새로 여는 세션에 나타납니다. Claude 가 고칠 수 있는 것은 문서뿐이고(제목을 바꾸면 그 문서를
+가리키던 다른 항목의 `[[링크]]` 글자는 따라 바뀝니다), 고친 내용은 문서의 이력에 "Claude 가 수정"으로 남아 되돌릴 수
+있습니다. 문서 전체를 새로 쓰는 것은 그 문서를 끝까지 읽은 뒤에만 되고, 고칠 문서는 id·번호·정확한 제목으로 지정합니다. 도구를 처음 쓸 때 허용할지 묻는데, 읽기 도구만 늘 허용해 두려면
+설정의 허용 목록에 도구 이름을 하나씩 넣습니다(예: `mcp__plugin_worktrail-journal_journal__doc_read`).
 
 ## 기록할 프로젝트 정하기
 
@@ -217,8 +226,8 @@ $env:WORKTRAIL_TOKEN = Read-Host "token"
 - 토큰은 플러그인 설정에 저장됩니다(민감 값으로 표시해 두어 Claude Code 가 자격 증명 저장소에 둡니다).
   훅이 실행되는 순간에는 `curl` 의 인자로 전달되므로, 같은 PC 의 다른 사용자가 프로세스 목록에서 잠깐 볼 수
   있습니다. 혼자 쓰는 노트북을 전제로 한 선택입니다.
-- 토큰을 지우는 명령은 아직 없습니다(`worktrail token new` 만 있습니다). 토큰이 새었다고 생각되면 서버의
-  데이터베이스에서 `api_token` 의 해당 줄을 지워야 합니다.
+- 토큰이 새었다고 생각되면 서버에서 `worktrail token list` 로 번호를 확인해 `worktrail token remove --id <번호>` 로
+  지웁니다. 그 토큰을 쓰던 PC 는 그때부터 기록도, 읽기도 하지 못합니다.
 
 ## 문제가 생기면
 
@@ -258,6 +267,8 @@ plugin/
   .claude-plugin/marketplace.json   이 폴더를 로컬 마켓플레이스로 쓰기 위한 파일 (앱 업로드용 zip 에는 없음)
   hooks/hooks.json                  일곱 가지 훅 → curl 로 POST /api/v1/ingest/claude-code/hook
   .mcp.json                         HTTP MCP 서버 (<서버 주소>/mcp): journal_note, journal_memo,
-                                    journal_pause, create_import_ticket
+                                    journal_pause, create_import_ticket 와 문서·일지 도구
+                                    (workspace_search, doc_list, doc_read, doc_edit, doc_write,
+                                    doc_create, journal_read, task_list)
   skills/wrap, note, pause, import  /worktrail-journal:wrap, :note, :pause, :import
 ```

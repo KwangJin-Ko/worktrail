@@ -897,7 +897,9 @@ async fn mcp_handshake_and_tool_list() {
     let list = t.mcp(json!({"jsonrpc": "2.0", "id": 4, "method": "tools/list"})).await;
     let tools = list.body["result"]["tools"].as_array().unwrap();
     let names: Vec<&str> = tools.iter().map(|x| x["name"].as_str().unwrap()).collect();
-    assert_eq!(names, vec!["journal_note", "journal_memo", "journal_pause", "create_import_ticket"]);
+    // The journal tools first; the workspace tools after them have their own tests.
+    assert_eq!(names[..4], ["journal_note", "journal_memo", "journal_pause", "create_import_ticket"]);
+    assert_eq!(names.len(), 12);
     let note = &tools[0];
     assert_eq!(note["inputSchema"]["required"], json!(["summary", "session_id"]));
     for field in [

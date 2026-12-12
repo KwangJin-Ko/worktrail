@@ -10,7 +10,8 @@
 # What it sets up, for the user who runs it:
 #   ~/.config/worktrail/remote.env   server address and token (mode 600)
 #   ~/.config/worktrail/hook.sh      sends a hook's input to the server with curl
-#   ~/.claude.json                   MCP server "worktrail" (journal_note and the others)
+#   ~/.claude.json                   MCP server "worktrail" (writing the journal, reading the
+#                                    workspace, editing documents)
 #   ~/.claude/settings.json          hooks that record the work (prompts, edits, commands)
 # Both files of Claude Code are copied to <name>.before-worktrail first. Sessions opened
 # after this pick the settings up; a session that is already open does not.
@@ -37,7 +38,7 @@ while [ $# -gt 0 ]; do
     --token-file) TOKEN_FILE="${2:?--token-file 뒤에 파일 이름이 필요합니다}"; shift ;;
     --no-hooks) HOOKS=0 ;;
     --remove) REMOVE=1 ;;
-    -h|--help) sed -n '2,29p' "${BASH_SOURCE[0]:-$0}" 2>/dev/null || true; exit 0 ;;
+    -h|--help) sed -n '2,/^[^#]/{/^#/p}' "${BASH_SOURCE[0]:-$0}" 2>/dev/null || true; exit 0 ;;
     -*) echo "알 수 없는 옵션: $1" >&2; exit 2 ;;
     *) URL="${1%/}" ;;
   esac
@@ -215,7 +216,7 @@ chmod 700 "$HOOK"
 WORKTRAIL_TOKEN="$TOKEN" edit_settings add "$HOOKS" "$URL" "$HOOK"
 
 echo "worktrail 서버에 연결했습니다: $URL"
-echo "  - 업무일지 도구: MCP 서버 'worktrail' (~/.claude.json)"
+echo "  - 도구(업무일지 기록, 문서·일지 읽기, 문서 수정): MCP 서버 'worktrail' (~/.claude.json)"
 if [ "$HOOKS" = 1 ]; then
   echo "  - 자동 기록: 훅 (~/.claude/settings.json)"
 else
