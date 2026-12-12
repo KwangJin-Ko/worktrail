@@ -15,7 +15,7 @@ import {
   remarkPreserveEmptyLinePlugin, syncHeadingIdPlugin, wrapInBlockquoteCommand, wrapInBulletListCommand, wrapInHeadingCommand,
   wrapInOrderedListCommand,
 } from '@milkdown/kit/preset/commonmark';
-import { addRowAfterCommand, gfm, insertTableCommand, remarkGFMPlugin, taskCheckboxPlugin } from '@milkdown/kit/preset/gfm';
+import { addRowAfterCommand, gfm, insertTableCommand, remarkGFMPlugin, tableEditingPlugin, taskCheckboxPlugin } from '@milkdown/kit/preset/gfm';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { gapCursorPlugin } from '@milkdown/kit/plugin/cursor';
 import { history } from '@milkdown/kit/plugin/history';
@@ -30,6 +30,7 @@ import { parseWiki, wikiLink, wikiLinkSchema } from './wikilink';
 import { subpagePlugin } from './subpage';
 import { quoteKinds, setQuoteKind } from './quote';
 import { codeColorsPlugin } from './code-colors';
+import { tableSizes } from './table-size';
 import { quoteKind } from '../quote-kinds';
 import { markdownOfPaste } from './paste-markdown';
 import { createSuggest, type LinkSource } from './suggest';
@@ -600,11 +601,13 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
       }));
     })
     .use(commonmark.filter((p) => !skipped.has(p)))
-    .use(gfm)
+    // The plugin for cell selections comes back with tableSizes, after the one that sizes columns.
+    .use(gfm.filter((p) => p !== tableEditingPlugin))
     .use(emptyParagraphSafe)
     .use(taskCheckboxPlugin)
     .use(wikiLink)
     .use(quoteKinds)
+    .use(tableSizes)
     .use(taskListInputRule)
     .use(safeImage)
     .use(decoratedLink)

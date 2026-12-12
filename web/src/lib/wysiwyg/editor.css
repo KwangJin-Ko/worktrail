@@ -370,3 +370,34 @@
 .ws-prose pre .ws-code-lang:focus {
   opacity: 1;
 }
+
+/* Sizing a table: the right edge of a column and the bottom edge of a row are dragged. */
+.ws-prose th,
+.ws-prose td {
+  position: relative;
+}
+.ws-prose .column-resize-handle {
+  position: absolute;
+  top: 0;
+  right: -2px;
+  bottom: -1px;
+  width: 3px;
+  z-index: 1;
+  background: var(--accent);
+  pointer-events: none;
+}
+.ws-prose.resize-cursor {
+  cursor: col-resize;
+}
+.ws-prose.ws-row-resize,
+.ws-prose.ws-row-resize * {
+  cursor: row-resize;
+}
+.ws-row-resize-line {
+  position: fixed;
+  z-index: 50;
+  height: 2px;
+  margin-top: -1px;
+  background: var(--accent);
+  pointer-events: none;
+}

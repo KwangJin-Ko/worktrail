@@ -6,6 +6,7 @@ import { wikiHref, wikiParts } from './heading-links';
 import { linkDecor, shortLinkText } from './file-links';
 import { splitQuoteMarker } from './quote-kinds';
 import { highlightHtml } from './code-highlight';
+import { parseTableSizes } from './table-sizes';
 
 const md = new MarkdownIt({
   html: false,
@@ -70,6 +71,39 @@ md.core.ruler.after('block', 'quote_kinds', (state) => {
     if (found.rest) tokens[i + 2].content = found.rest;
     // Nothing but the marker in that paragraph: paragraph_open, inline, paragraph_close go.
     else tokens.splice(i + 1, 3);
+  }
+});
+
+// A comment line after a table holds the widths of its columns and the heights of its rows
+// (lib/table-sizes.ts): the table gets them and the line is not shown.
+md.core.ruler.after('block', 'table_sizes', (state) => {
+  const tokens = state.tokens;
+  for (let i = 0; i + 3 < tokens.length; i++) {
+    if (tokens[i].type !== 'table_close' || tokens[i + 1].type !== 'paragraph_open' || tokens[i + 2].type !== 'inline') continue;
+    const sizes = parseTableSizes(tokens[i + 2].content);
+    if (!sizes) continue;
+    let row = -1;
+    let col = 0;
+    for (let j = i - 1; j >= 0 && tokens[j].type !== 'table_open'; j--) if (tokens[j].type === 'tr_open') row++;
+    const rows = row + 1;
+    row = rows;
+    for (let j = i - 1; j >= 0 && tokens[j].type !== 'table_open'; j--) {
+      const t = tokens[j];
+      if (t.type === 'tr_open') {
+        row--;
+        const h = sizes.rows[row];
+        if (h) t.attrSet('height', String(h));
+      }
+    }
+    for (let j = i - 1; j >= 0 && tokens[j].type !== 'table_open'; j--) if (tokens[j].type === 'th_open') col++;
+    let c = col;
+    for (let j = i - 1; j >= 0 && tokens[j].type !== 'table_open'; j--) {
+      if (tokens[j].type !== 'th_open') continue;
+      c--;
+      const w = sizes.cols[c];
+      if (w) tokens[j].attrSet('width', String(w));
+    }
+    tokens.splice(i + 1, 3);
   }
 });
 
