@@ -284,7 +284,7 @@
 
   <MonthStrip {date} {today} days={monthDays} loading={monthLoading} onmonth={(d) => go(d)} />
 
-  <div class="view-body">
+  <div class="view-body" class:with-panel={propsId !== null}>
     <div class="column">
       {#if badParam}
         <p class="notice">{tr('‘{param}’ 은 날짜가 아니어서 오늘 일지를 보여줍니다.', { param: param ?? '' })}</p>
@@ -446,9 +446,18 @@
     width: 138px;
   }
   .column {
-    max-width: 900px;
+    max-width: 1080px;
     margin: 0 auto;
     padding: 14px 20px 60px;
+  }
+  /* The properties panel lies over the right of the window: the day keeps to what is left. */
+  .view-body.with-panel {
+    padding-right: min(var(--panel-w), 100vw);
+  }
+  @media (max-width: 900px) {
+    .view-body.with-panel {
+      padding-right: 0;
+    }
   }
   .summary {
     display: flex;
@@ -492,6 +501,8 @@
   }
   .cards {
     display: grid;
+    /* A card is as wide as the column, however long its one line is. */
+    grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .new-card {
