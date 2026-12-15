@@ -100,9 +100,10 @@ EVENTS = [
     # event, matcher, connect timeout, whole timeout, timeout of the hook, in the background
     ("SessionStart", None, 2, 4, 6, False),
     ("UserPromptSubmit", None, 2, 10, 15, True),
-    # The app's summary tools title the journal days (plugin hooks.json uses the same matcher).
-    ("PostToolUse", "Edit|Write|NotebookEdit|MultiEdit|Bash|PowerShell|mcp__.*ccd_turn__update_plan|mcp__.*ccd_turn__wrap_up|mcp__.*ccd_session__mark_chapter", 2, 10, 15, True),
-    ("PostToolUseFailure", "Bash|PowerShell", 2, 10, 15, True),
+    # Every tool call goes to the server, which decides what to keep: a change of what is
+    # recorded never needs this script (or the plugin, which does the same) to run again.
+    ("PostToolUse", "*", 2, 10, 15, True),
+    ("PostToolUseFailure", "*", 2, 10, 15, True),
     ("PreCompact", None, 2, 10, 15, True),
     ("Stop", None, 1, 3, 5, False),
     ("SessionEnd", None, 1, 1.4, 2, False),

@@ -334,6 +334,11 @@ pub async fn raw_hook(State(state): State<AppState>, parts: axum::http::request:
         };
         map_events(session_id, hook, &input, &ctx, found.known_session, now)
     };
+    // The hooks send every tool call (what to keep is decided here); one that maps to no
+    // event (a file read, a search) writes nothing, not even the session's last-seen time.
+    if pending.is_empty() && matches!(hook, HookEvent::PostToolUse | HookEvent::PostToolUseFailure) {
+        return Ok(empty_ok("ignored"));
+    }
 
     let mut tx = state.db.begin().await?;
     let mut fresh: Vec<SessionEvent> = Vec::with_capacity(pending.len());

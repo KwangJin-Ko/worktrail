@@ -627,4 +627,4 @@ A journal entry without a write-up used to be titled with the first chat message
 
 Then, as before: the session's name, the first meaningful prompt, `<project> 세션`. A write-up (`narrative`) still comes first. The first sentence ends at `.`, `!`, `?` or `:` followed by a space.
 
-The plugin (0.3.0) sends the three app tools through its PostToolUse hook; sessions outside the desktop app have none of them and keep the old rule. Entries stored earlier have no `topic` events: they change only when their transcript is imported again.
+The plugin (0.3.0) sends the three app tools through its PostToolUse hook (from 0.4.0, and in `setup-remote.sh`, the PostToolUse and PostToolUseFailure hooks send every tool call with matcher `*`: the server ignores a call that maps to no event without writing anything, so a change of what is recorded needs no client change); sessions outside the desktop app have none of them and keep the old rule. Entries stored earlier have no `topic` events: they change only when their transcript is imported again.

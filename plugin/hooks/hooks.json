@@ -1,5 +1,5 @@
 {
-  "description": "worktrail 업무일지: 훅 입력을 그대로 서버에 보냅니다 (curl). 무엇을 기록할지는 서버가 정합니다.",
+  "description": "worktrail 업무일지: 훅 입력을 그대로 서버에 보냅니다 (curl). 도구 호출은 모두 보내고, 무엇을 기록할지는 서버가 정합니다. 그래서 기록 규칙이 바뀌어도 이 플러그인은 바뀌지 않습니다.",
   "hooks": {
     "SessionStart": [
       {
@@ -66,7 +66,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|MultiEdit|Bash|PowerShell|mcp__.*ccd_turn__update_plan|mcp__.*ccd_turn__wrap_up|mcp__.*ccd_session__mark_chapter",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",
@@ -99,7 +99,7 @@
     ],
     "PostToolUseFailure": [
       {
-        "matcher": "Bash|PowerShell",
+        "matcher": "*",
         "hooks": [
           {
             "type": "command",

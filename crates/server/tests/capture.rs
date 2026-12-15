@@ -2299,3 +2299,40 @@ async fn the_apps_summary_titles_the_day_and_delivered_prompts_arrive_sorted() {
     assert_eq!(entry["facts"]["prompts"][0]["text"], "검색 정렬 손봐줘 ㅎㅎ");
     assert_eq!(entry["facts"]["prompts"][0]["from"], json!({"kind": "handoff"}));
 }
+
+/// The hooks send every tool call; one the server keeps nothing of is answered at once and
+/// changes nothing stored.
+#[tokio::test]
+async fn a_tool_call_that_maps_to_nothing_is_ignored_without_a_write() {
+    let t = TestApp::new().await;
+    let s = "every-tool-1";
+    t.hook(&hook_input(s, "SessionStart", json!({"source": "startup"}))).await;
+    t.hook(&hook_input(
+        s,
+        "UserPromptSubmit",
+        json!({"prompt_id": "p1", "prompt": "로그인 코드 읽어줘"}),
+    ))
+    .await;
+    let before = t.entries(s).await[0]["updated_at"].clone();
+    let big = "x".repeat(300_000);
+    let r = t
+        .hook(&hook_input(
+            s,
+            "PostToolUse",
+            json!({"tool_name": "Read", "tool_input": {"file_path": "/home/u/work/shop-api/src/auth.rs"}, "tool_use_id": "r1", "tool_response": {"file": {"content": big}}}),
+        ))
+        .await;
+    assert_eq!(r.status, StatusCode::OK);
+    assert_eq!(r.headers.get("x-worktrail-capture").unwrap(), "ignored");
+    let r = t
+        .hook(&hook_input(
+            s,
+            "PostToolUseFailure",
+            json!({"tool_name": "WebFetch", "tool_input": {"url": "https://example.com"}, "tool_use_id": "w1", "error": "timeout"}),
+        ))
+        .await;
+    assert_eq!(r.headers.get("x-worktrail-capture").unwrap(), "ignored");
+    let entry = &t.entries(s).await[0];
+    assert_eq!(entry["updated_at"], before);
+    assert_eq!(entry["facts"]["files"], json!([]));
+}
