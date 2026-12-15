@@ -415,6 +415,10 @@ fn build_events(parsed: &ParsedSession, project: &str, root: &str, live: &LiveEv
                     json!({"tool": tool, "path": path, "agent": agent}),
                 ));
             }
+            DraftKind::Topic { tool_use_id, payload } => {
+                let payload = serde_json::to_value(payload).unwrap_or(Value::Null);
+                out.push(event(ids::tool(tool_use_id), d.ts, event_kind::TOPIC, payload));
+            }
             DraftKind::Bash { tool_use_id, payload } => {
                 let payload = serde_json::to_value(payload).unwrap_or(Value::Null);
                 out.push(event(ids::tool(tool_use_id), d.ts, event_kind::BASH, payload));

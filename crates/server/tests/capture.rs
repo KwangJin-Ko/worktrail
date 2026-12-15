@@ -898,7 +898,10 @@ async fn mcp_handshake_and_tool_list() {
     let tools = list.body["result"]["tools"].as_array().unwrap();
     let names: Vec<&str> = tools.iter().map(|x| x["name"].as_str().unwrap()).collect();
     // The journal tools first; the workspace tools after them have their own tests.
-    assert_eq!(names[..4], ["journal_note", "journal_memo", "journal_pause", "create_import_ticket"]);
+    assert_eq!(
+        names[..4],
+        ["journal_note", "journal_memo", "journal_pause", "create_import_ticket"]
+    );
     assert_eq!(names.len(), 12);
     let note = &tools[0];
     assert_eq!(note["inputSchema"]["required"], json!(["summary", "session_id"]));
@@ -2255,4 +2258,44 @@ async fn a_write_up_for_a_session_in_progress_is_stamped_now() {
     assert_eq!(e["status"], "final");
     assert_eq!(e["title"], "끝난 뒤 정리");
     assert_eq!(e["facts"]["end_reason"], "logout");
+}
+
+/// The desktop app's own summary of the work, sent by the plugin's PostToolUse hook, titles
+/// the day instead of the chat text that asked for it; delivered prompts arrive sorted.
+#[tokio::test]
+async fn the_apps_summary_titles_the_day_and_delivered_prompts_arrive_sorted() {
+    let t = TestApp::new().await;
+    let s = "topic-1";
+    t.hook(&hook_input(s, "SessionStart", json!({"source": "startup"}))).await;
+    t.hook(&hook_input(
+        s,
+        "UserPromptSubmit",
+        json!({"prompt_id": "p1", "prompt": "Task (from the session that started this one):\n검색 정렬 손봐줘 ㅎㅎ"}),
+    ))
+    .await;
+    assert_eq!(t.entries(s).await[0]["title"], "검색 정렬 손봐줘 ㅎㅎ");
+    let tool = |id: &str, name: &str, input: Value| {
+        hook_input(
+            s,
+            "PostToolUse",
+            json!({"tool_name": name, "tool_input": input, "tool_use_id": id, "tool_response": {}}),
+        )
+    };
+    t.hook(&tool(
+        "u1",
+        "mcp__ccd_turn__update_plan",
+        json!({"intro": "검색 정렬을 고칠게요.", "scope": "first_task", "items": []}),
+    ))
+    .await;
+    assert_eq!(t.entries(s).await[0]["title"], "검색 정렬을 고칠게요");
+    t.hook(&tool(
+        "u2",
+        "mcp__ccd_turn__wrap_up",
+        json!({"recap": "검색 결과가 최신순으로 정렬되도록 고쳤어요. 테스트는 통과했어요."}),
+    ))
+    .await;
+    let entry = &t.entries(s).await[0];
+    assert_eq!(entry["title"], "검색 결과가 최신순으로 정렬되도록 고쳤어요");
+    assert_eq!(entry["facts"]["prompts"][0]["text"], "검색 정렬 손봐줘 ㅎㅎ");
+    assert_eq!(entry["facts"]["prompts"][0]["from"], json!({"kind": "handoff"}));
 }

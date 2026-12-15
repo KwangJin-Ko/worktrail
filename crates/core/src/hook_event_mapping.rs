@@ -15,7 +15,7 @@
 
 use crate::model::{
     BashFailedPayload, BashPayload, Commit, FileEditPayload, GitStatusEntry, PromptFrom, PromptPayload, SessionEndPayload,
-    SessionStartPayload, StopPayload,
+    SessionStartPayload, StopPayload, TopicPayload,
 };
 use crate::redact::Redactor;
 use crate::test_commands;
@@ -102,6 +102,33 @@ pub enum ToolEvent {
     FileEdit(FileEditPayload),
     Bash(BashPayload),
     BashFailed(BashFailedPayload),
+    Topic(TopicPayload),
+}
+
+/// A topic line, in characters.
+pub const TOPIC_MAX: usize = 300;
+
+/// The tools of the Claude desktop app in which Claude writes, for the person, what the
+/// work is about: the summary that closes a turn, the sentence that opens a task's plan and
+/// the name of a chapter. Their names may carry a prefix (a remote session's server name).
+pub const TOPIC_TOOLS: [(&str, &str, &str); 3] = [
+    ("ccd_turn__wrap_up", "recap", "recap"),
+    ("ccd_turn__update_plan", "plan", "intro"),
+    ("ccd_session__mark_chapter", "chapter", "title"),
+];
+
+/// The topic line a tool call carries, if it is one of [`TOPIC_TOOLS`] with text in it
+/// (a plan update that only ticks a step has none).
+pub fn topic(tool: &str, tool_input: &Value, ctx: &Ctx) -> Option<TopicPayload> {
+    let (_, kind, field) = TOPIC_TOOLS
+        .iter()
+        .find(|(name, _, _)| tool.starts_with("mcp__") && tool.ends_with(name))?;
+    let text = non_empty(str_field(tool_input, field))?;
+    Some(TopicPayload {
+        kind: kind.to_string(),
+        text: clip(ctx.redactor.redact(text), TOPIC_MAX),
+        scope: non_empty(str_field(tool_input, "scope")).map(|s| clip(s.to_string(), 40)),
+    })
 }
 
 fn is_edit_tool(name: &str) -> bool {
@@ -409,6 +436,9 @@ pub fn commits_from_output(command: &str, output: &str) -> (Option<String>, Vec<
 pub fn post_tool_use(input: &Value, ctx: &Ctx) -> Option<ToolEvent> {
     let tool = str_field(input, "tool_name")?;
     let tool_input = input.get("tool_input").unwrap_or(&Value::Null);
+    if let Some(t) = topic(tool, tool_input, ctx) {
+        return Some(ToolEvent::Topic(t));
+    }
     if is_edit_tool(tool) {
         let file = ["file_path", "notebook_path", "path"]
             .iter()
@@ -581,6 +611,49 @@ mod tests {
         assert!(with_ctx(|ctx| prompt(&json!({"prompt": "   "}), ctx)).is_none());
         assert!(with_ctx(|ctx| prompt(&json!({"prompt": 42}), ctx)).is_none());
         assert!(with_ctx(|ctx| prompt(&json!({}), ctx)).is_none());
+    }
+
+    #[test]
+    fn app_tools_that_say_what_the_work_is_about_become_topics() {
+        let call = |name: &str, input: Value| {
+            with_ctx(|ctx| post_tool_use(&json!({"tool_name": name, "tool_input": input, "tool_use_id": "t1"}), ctx))
+        };
+        assert_eq!(
+            call(
+                "mcp__ccd_turn__wrap_up",
+                json!({"recap": "숨기기를 올렸어요.", "ask": "커밋할까요?"})
+            ),
+            Some(ToolEvent::Topic(TopicPayload {
+                kind: "recap".into(),
+                text: "숨기기를 올렸어요.".into(),
+                scope: None,
+            }))
+        );
+        assert_eq!(
+            call(
+                "mcp__ccd_turn__update_plan",
+                json!({"intro": "링크를 고칠게요.", "items": [], "scope": "first_task"})
+            ),
+            Some(ToolEvent::Topic(TopicPayload {
+                kind: "plan".into(),
+                text: "링크를 고칠게요.".into(),
+                scope: Some("first_task".into()),
+            }))
+        );
+        assert!(matches!(
+            call("mcp__ccd_session__mark_chapter", json!({"title": "검증"})),
+            Some(ToolEvent::Topic(TopicPayload { kind, .. })) if kind == "chapter"
+        ));
+        // A plan update that only ticks a step, and other tools, say nothing.
+        assert_eq!(call("mcp__ccd_turn__update_plan", json!({"advance": true})), None);
+        assert_eq!(call("mcp__other__wrap_up", json!({"recap": "x"})), None);
+        assert_eq!(call("wrap_up", json!({"recap": "x"})), None);
+        // Secrets are redacted.
+        let secret = call(
+            "mcp__ccd_turn__wrap_up",
+            json!({"recap": "토큰 sk-abcdefghijklmnopqrstuvwxyz012345 넣었어요"}),
+        );
+        assert!(matches!(secret, Some(ToolEvent::Topic(t)) if t.text.contains("[REDACTED]")));
     }
 
     #[test]

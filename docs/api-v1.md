@@ -307,6 +307,7 @@ Event kinds and payloads (all strings already redacted and truncated by the clie
 | `stop` | `{last_assistant_message: string|null, git_status: {path: string, status: string}[], commits: {sha: string, subject: string}[], head_sha: string|null}` |
 | `session_end` | `{reason: string|null}` |
 | `narrative` | `{summary: string, done: string[], decisions: {choice: string, reason: string}[], tests_note: string|null, remaining: string[], tags: string[]}` |
+| `topic` | `{kind: 'recap'|'plan'|'chapter', text: string, scope?: string}`: a line Claude wrote for the person about the work, from a tool of the Claude desktop app: the summary that closes a turn (`mcp__ccd_turn__wrap_up` `recap`), the sentence that opens a task's plan (`mcp__ccd_turn__update_plan` `intro`, with its `scope`), a chapter name (`mcp__ccd_session__mark_chapter` `title`). Sent by the plugin's PostToolUse hook and read by the transcript import (see "Added 2026-12-15: titles from Claude's own summary") |
 | `session_title` | `{title: string}`: the name of the session (the title Claude Code shows for it). Not activity: it opens no journal day, is in no active span and does not resume an ended session, whatever its `ts`. Several: the last one by `(ts, id)` with a non-empty title wins. Written by the transcript import (one per session, replaced when the session is renamed); a client may send it too |
 
 Server behaviour: store events in `session_event` (`INSERT OR IGNORE` on event id), then re-fold ALL events of that session into one entry per `(session_id, local_date)` and upsert on `(source='claude_code', source_ref='<session_id>#<local_date>')`, never touching fields in `locked_fields`. If `body_md` is locked and the freshly rendered narrative differs from what was last rendered, put the new narrative into `pending_md`. Unknown event kinds and missing payload fields must be tolerated.
@@ -615,3 +616,15 @@ Some user turns are not typed by a person: another session or Claude Code delive
 - Titles: only `handoff` and `message` prompts may title an entry (like typed prompts); reports and notifications never do.
 - The transcript import keeps delivered prompts (it used to drop every harness block) and stores them the same way.
 - The web shows each delivered prompt with its kind and sender in the facts panel, and a card whose session was started by another one gets a "맡김" badge.
+
+## Added 2026-12-15: titles from Claude's own summary
+
+A journal entry without a write-up used to be titled with the first chat message that asked for the work. It is now titled with what Claude itself said the day's work came to (`topic` events):
+
+1. the first sentence of the first turn summary (`recap`) after the day's first task began (a `plan` with scope `first_task` or `new_task`), else of the day's first summary;
+2. else the first chapter name;
+3. else the sentence that opened that task's plan.
+
+Then, as before: the session's name, the first meaningful prompt, `<project> 세션`. A write-up (`narrative`) still comes first. The first sentence ends at `.`, `!`, `?` or `:` followed by a space.
+
+The plugin (0.3.0) sends the three app tools through its PostToolUse hook; sessions outside the desktop app have none of them and keep the old rule. Entries stored earlier have no `topic` events: they change only when their transcript is imported again.

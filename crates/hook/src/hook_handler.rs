@@ -216,6 +216,7 @@ pub fn run(env: &HookEnv, event_arg: Option<&str>, stdin: &[u8]) -> HookOutcome 
             Some(ToolEvent::FileEdit(p)) => events.push(event(event_kind::FILE_EDIT, now, p)),
             Some(ToolEvent::Bash(p)) => events.push(event(event_kind::BASH, now, p)),
             Some(ToolEvent::BashFailed(p)) => events.push(event(event_kind::BASH_FAILED, now, p)),
+            Some(ToolEvent::Topic(p)) => events.push(event(event_kind::TOPIC, now, p)),
             None => {}
         },
         HookEvent::PostToolUseFailure => {

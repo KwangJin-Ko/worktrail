@@ -155,6 +155,7 @@ fn tool_pending(session_id: &str, input: &Value, tool: ToolEvent, now: i64) -> P
         ToolEvent::FileEdit(p) => (event_kind::FILE_EDIT, serde_json::to_value(p)),
         ToolEvent::Bash(p) => (event_kind::BASH, serde_json::to_value(p)),
         ToolEvent::BashFailed(p) => (event_kind::BASH_FAILED, serde_json::to_value(p)),
+        ToolEvent::Topic(p) => (event_kind::TOPIC, serde_json::to_value(p)),
     };
     let payload = payload.unwrap_or(Value::Null);
     match str_field(input, "tool_use_id").map(str::trim).filter(|s| !s.is_empty()) {

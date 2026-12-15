@@ -315,6 +315,8 @@ pub mod event_kind {
     pub const NARRATIVE: &str = "narrative";
     /// The name of the session (`{title}`). Not activity: it only titles the entries.
     pub const SESSION_TITLE: &str = "session_title";
+    /// What Claude said the work is about, in a line it wrote for the person ([`super::TopicPayload`]).
+    pub const TOPIC: &str = "topic";
 }
 
 /// A string field that must never make a whole batch unreadable: anything that is not a
@@ -408,6 +410,19 @@ pub struct PromptPayload {
     /// what it says, without its wrapping.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<PromptFrom>,
+}
+
+/// A line Claude wrote about the work for the person, from a tool of the Claude desktop app:
+/// the summary that closes a turn (`recap`), the sentence that opens a task's plan (`plan`,
+/// with the plan's `scope`), or the name of a new chapter of the session (`chapter`). The
+/// journal titles a day with them instead of the chat text that asked for the work.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct TopicPayload {
+    pub kind: String,
+    pub text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub scope: Option<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]

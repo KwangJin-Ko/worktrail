@@ -14,10 +14,10 @@
 //!   the session's next journal day starts sooner.
 //! - Several `narrative` events on one day: the last one wins for summary, tests note and
 //!   remaining; done items, decisions and tags are unioned in order.
-//! - Title: the first line of the write-up; or else the session's name (`session_title`, the
-//!   last one wins; from the second journal day of the session on, followed by that day's
-//!   first meaningful prompt); or else the day's first meaningful prompt
-//!   ([`crate::prompt_topic`]); or else `<project> 세션`.
+//! - Title: the first line of the write-up; or else what Claude said the day's work came to
+//!   (`topic` events, see `day_topic`); or else the session's name (`session_title`, the last
+//!   one wins); or else the day's first meaningful prompt ([`crate::prompt_topic`]); or else
+//!   `<project> 세션`.
 //! - Trivial: no file edit, no command, fewer than 2 prompts and no narrative. An entry the
 //!   owner asked a write-up for is never hidden as trivial.
 //! - Ended: a `session_end` ends the session until the next activity event. A session that
@@ -102,6 +102,8 @@ struct Day {
     end_sha: Option<String>,
     branch: Option<String>,
     last_assistant: Option<String>,
+    /// Lines Claude wrote about the work, in order (`topic` events).
+    topics: Vec<TopicPayload>,
     narrative: Option<Narrative>,
     has_edit: bool,
     has_command: bool,
@@ -191,6 +193,7 @@ pub fn fold_session(session_id: &str, events: &[SessionEvent], cfg: &FoldConfig)
             | event_kind::BASH_FAILED
             | event_kind::COMPACT
             | event_kind::STOP
+            | event_kind::TOPIC
             | event_kind::NARRATIVE => {}
             // Unknown kinds are kept in the event store but do not shape the entry.
             _ => continue,
@@ -235,6 +238,13 @@ pub fn fold_session(session_id: &str, events: &[SessionEvent], cfg: &FoldConfig)
                 }
                 if session_start_sha.is_none() {
                     session_start_sha = owned(p, "head_sha");
+                }
+            }
+            event_kind::TOPIC => {
+                if let Ok(t) = serde_json::from_value::<TopicPayload>(p.clone())
+                    && !t.text.trim().is_empty()
+                {
+                    day.topics.push(t);
                 }
             }
             event_kind::PROMPT => {
@@ -442,6 +452,7 @@ pub fn fold_session(session_id: &str, events: &[SessionEvent], cfg: &FoldConfig)
             day.narrative.as_ref(),
             session_title.as_deref(),
             idx,
+            &day.topics,
             &day.prompts,
             project.as_deref(),
         );
@@ -551,6 +562,7 @@ fn entry_title(
     narrative: Option<&Narrative>,
     session_title: Option<&str>,
     _day_index: usize,
+    topics: &[TopicPayload],
     prompts: &[PromptFact],
     project: Option<&str>,
 ) -> String {
@@ -560,8 +572,13 @@ fn entry_title(
             return title_from(line);
         }
     }
-    // A named session shows its name and nothing else, on every day it went on: the name is
-    // what the owner tells sessions apart by (what was asked is in the entry itself).
+    // What Claude said the day's work came to, in its own words for the person: a summary,
+    // not the chat text that asked for it.
+    if let Some(topic) = day_topic(topics) {
+        return title_from(&topic);
+    }
+    // A named session shows its name on every day it went on: the name is what the owner
+    // tells sessions apart by (what was asked is in the entry itself).
     if let Some(name) = session_title {
         return title_from(name);
     }
@@ -573,6 +590,44 @@ fn entry_title(
         Some(p) => format!("{p} 세션"),
         None => "세션".to_string(),
     }
+}
+
+/// The line that says what a day's work was about, from the lines Claude wrote for the
+/// person (`topic` events, in order): the first sentence of the first turn summary after the
+/// day's first task began (a plan whose scope is a first or new task), else of the day's
+/// first summary; else the first chapter name; else the sentence that opened that task's
+/// plan. `None` when the day has none of them (a session outside the desktop app).
+fn day_topic(topics: &[TopicPayload]) -> Option<String> {
+    let task_start = topics
+        .iter()
+        .position(|t| t.kind == "plan" && matches!(t.scope.as_deref(), Some("first_task" | "new_task")));
+    let line = |kind: &str, from: usize| {
+        topics[from..]
+            .iter()
+            .filter(|t| t.kind == kind)
+            .map(|t| first_sentence(&t.text))
+            .find(|l| !l.is_empty())
+    };
+    line("recap", task_start.unwrap_or(0))
+        .or_else(|| line("recap", 0))
+        .or_else(|| line("chapter", 0))
+        .or_else(|| line("plan", task_start.unwrap_or(0)))
+}
+
+/// The first sentence of `text` on one line: up to a `.`, `!`, `?` or `:` followed by a
+/// space or the end (so `13.2` and `a.rs` stay whole), without that mark.
+fn first_sentence(text: &str) -> String {
+    let flat = one_line(&text.replace('\n', " "));
+    let chars: Vec<(usize, char)> = flat.char_indices().collect();
+    let mut end = flat.len();
+    for (i, (at, c)) in chars.iter().enumerate() {
+        let next_blank = chars.get(i + 1).is_none_or(|(_, n)| n.is_whitespace());
+        if matches!(c, '.' | '!' | '?' | ':' | '。') && next_blank && *at > 0 {
+            end = *at;
+            break;
+        }
+    }
+    flat[..end].trim().to_string()
 }
 
 /// Assistant text goes under our own `## 요약` heading, so its headings are turned into bold
@@ -1311,6 +1366,82 @@ mod tests {
 
     fn prompt_ev(id: &str, ts: &str, text: &str) -> SessionEvent {
         ev(id, ts, "prompt", json!({"text": text}))
+    }
+
+    #[test]
+    fn claudes_own_summary_titles_the_day_instead_of_the_chat_text() {
+        let topic = |id: &str, ts: &str, kind: &str, text: &str, scope: Option<&str>| {
+            let mut p = json!({"kind": kind, "text": text});
+            if let Some(s) = scope {
+                p["scope"] = json!(s);
+            }
+            ev(id, ts, "topic", p)
+        };
+        let base = vec![
+            ev("1", "2026-12-10T01:00:00Z", "session_start", json!({"project": "shop-api"})),
+            ev("0", "2026-12-10T00:59:00Z", "session_title", json!({"title": "shop master"})),
+            prompt_ev("2", "2026-12-10T01:00:05Z", "프로젝트 숨기는거 되게 해줘 ㅎㅎ"),
+        ];
+        let title = |extra: Vec<SessionEvent>| {
+            let mut events = base.clone();
+            events.extend(extra);
+            fold_session("s", &events, &cfg())[0].title.clone()
+        };
+        // Nothing Claude wrote: the session's name, as before.
+        assert_eq!(title(vec![]), "shop master");
+        // The summary that closed the first task's turn, its first sentence.
+        let day = vec![
+            topic("3", "2026-12-10T01:00:06Z", "plan", "먼저 지금 구조를 볼게요.", Some("first_task")),
+            topic(
+                "4",
+                "2026-12-10T01:10:00Z",
+                "recap",
+                "프로젝트 숨기기와 목록에서 이름 바꾸기가 8787 서버에 올라갔어요. 기록은 계속 쌓여요.",
+                None,
+            ),
+            topic("5", "2026-12-10T02:00:00Z", "plan", "커밋할게요.", Some("continuation")),
+            topic("6", "2026-12-10T02:01:00Z", "recap", "커밋하고 푸시했어요.", None),
+        ];
+        assert_eq!(title(day), "프로젝트 숨기기와 목록에서 이름 바꾸기가 8787 서버에 올라갔어요");
+        // A turn summary from before the task began does not count when one follows it.
+        let late = vec![
+            topic("3", "2026-12-10T01:00:06Z", "recap", "질문에 답했어요.", None),
+            topic(
+                "4",
+                "2026-12-10T01:01:00Z",
+                "plan",
+                "코드 블록 접기를 쓰기 편하게 고칠게요.",
+                Some("new_task"),
+            ),
+            topic(
+                "5",
+                "2026-12-10T01:20:00Z",
+                "recap",
+                "코드 블록 접기를 고쳐 v1.2 에 올렸어요: 세 줄이 보여요.",
+                None,
+            ),
+        ];
+        assert_eq!(title(late), "코드 블록 접기를 고쳐 v1.2 에 올렸어요");
+        // No summary yet (the turn is still running): a chapter, else the plan's sentence.
+        let open = vec![topic(
+            "3",
+            "2026-12-10T01:00:06Z",
+            "plan",
+            "문서 링크가 제목을 따라가게 할게요.",
+            Some("first_task"),
+        )];
+        assert_eq!(title(open.clone()), "문서 링크가 제목을 따라가게 할게요");
+        let mut chaptered = open;
+        chaptered.push(topic("4", "2026-12-10T01:05:00Z", "chapter", "링크 갱신 구현", None));
+        assert_eq!(title(chaptered), "링크 갱신 구현");
+    }
+
+    #[test]
+    fn first_sentence_stops_at_a_mark_followed_by_a_space() {
+        assert_eq!(first_sentence("13.2 FPS 로 쟀어요. 다음은 정확도예요."), "13.2 FPS 로 쟀어요");
+        assert_eq!(first_sentence("a.rs 를 고쳤어요\n둘째 줄"), "a.rs 를 고쳤어요 둘째 줄");
+        assert_eq!(first_sentence("끝났나요? 네"), "끝났나요");
+        assert_eq!(first_sentence("  "), "");
     }
 
     #[test]

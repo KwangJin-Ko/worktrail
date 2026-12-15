@@ -42,7 +42,7 @@ use workspace_core::prompt_topic::strip_leading_blocks;
 use workspace_core::redact::Redactor;
 use workspace_core::text::truncate_chars;
 use workspace_core::time::parse_ts;
-use workspace_core::{BashFailedPayload, BashPayload, PromptFrom};
+use workspace_core::{BashFailedPayload, BashPayload, PromptFrom, TopicPayload};
 
 /// One thing read from the transcript, in file order.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +54,11 @@ pub struct Draft {
 #[derive(Clone, Debug, PartialEq)]
 pub enum DraftKind {
     /// `text` is already redacted and clipped.
+    /// A line Claude wrote about the work (see `TopicPayload`).
+    Topic {
+        tool_use_id: String,
+        payload: TopicPayload,
+    },
     Prompt {
         prompt_id: Option<String>,
         uuid: Option<String>,
@@ -436,6 +441,24 @@ impl<'r> TranscriptParser<'r> {
             let (Some(id), Some(name)) = (non_empty(str_field(b, "id")), str_field(b, "name")) else {
                 continue;
             };
+            if !sidechain {
+                let rel = |_: Option<&str>, f: &str| f.to_string();
+                let ctx = Ctx {
+                    project: "",
+                    redactor: self.redactor,
+                    rel_path: &rel,
+                };
+                if let Some(payload) = mapping::topic(name, b.get("input").unwrap_or(&Value::Null), &ctx) {
+                    self.session(session_id).drafts.push(Draft {
+                        ts,
+                        kind: DraftKind::Topic {
+                            tool_use_id: id.to_string(),
+                            payload,
+                        },
+                    });
+                    continue;
+                }
+            }
             if is_edit_tool(name) || (is_shell_tool(name) && !sidechain) {
                 self.pending.insert(
                     id.to_string(),
@@ -696,6 +719,7 @@ mod tests {
             .iter()
             .map(|d| match &d.kind {
                 DraftKind::Prompt { .. } => "prompt",
+                DraftKind::Topic { .. } => "topic",
                 DraftKind::FileEdit { .. } => "edit",
                 DraftKind::Bash { .. } => "bash",
                 DraftKind::BashFailed { .. } => "bash_failed",
@@ -859,6 +883,28 @@ mod tests {
         assert_eq!(sessions.len(), 1);
         assert_eq!(sessions[0].drafts.len(), 1);
         assert!(matches!(&sessions[0].drafts[0].kind, DraftKind::Prompt { text, .. } if text == "살아남은 프롬프트"));
+    }
+
+    #[test]
+    fn what_claude_wrote_about_the_work_is_read_from_app_tool_calls() {
+        let redactor = Redactor::new::<&str>(&[]).0;
+        let mut p = TranscriptParser::new(&redactor, None);
+        p.feed(r#"{"type": "assistant", "sessionId": "s1", "timestamp": "2026-12-07T01:00:00Z", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "mcp__ccd_turn__update_plan", "input": {"intro": "링크를 고칠게요.", "scope": "first_task", "items": []}}, {"type": "tool_use", "id": "t2", "name": "mcp__ccd_turn__update_plan", "input": {"advance": true}}]}}"#.as_bytes());
+        p.feed(r#"{"type": "assistant", "sessionId": "s1", "isSidechain": true, "timestamp": "2026-12-07T01:00:01Z", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "mcp__ccd_turn__wrap_up", "input": {"recap": "서브에이전트"}}]}}"#.as_bytes());
+        p.feed(r#"{"type": "assistant", "sessionId": "s1", "timestamp": "2026-12-07T01:00:02Z", "message": {"content": [{"type": "tool_use", "id": "t4", "name": "mcp__ccd_turn__wrap_up", "input": {"recap": "링크를 고쳤어요."}}]}}"#.as_bytes());
+        let (sessions, _) = p.finish();
+        let topics: Vec<(&str, &str, &str)> = sessions[0]
+            .drafts
+            .iter()
+            .filter_map(|d| match &d.kind {
+                DraftKind::Topic { tool_use_id, payload } => Some((tool_use_id.as_str(), payload.kind.as_str(), payload.text.as_str())),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            topics,
+            vec![("t1", "plan", "링크를 고칠게요."), ("t4", "recap", "링크를 고쳤어요.")]
+        );
     }
 
     #[test]
