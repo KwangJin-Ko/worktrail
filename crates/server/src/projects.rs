@@ -377,7 +377,11 @@ pub async fn get_project(State(state): State<AppState>, Path(name): Path<String>
         let summary = narrated
             .and_then(|(rec, _)| summary_section(rec.rendered_md.as_deref().unwrap_or(&rec.body_md)))
             .or_else(|| {
-                first_meaningful_line(days.iter().flat_map(|(_, f)| f.prompts.iter().map(|p| p.text.as_str()))).map(|l| l.into_owned())
+                first_meaningful_line(
+                    days.iter()
+                        .flat_map(|(_, f)| f.prompts.iter().filter(|p| p.may_title()).map(|p| p.text.as_str())),
+                )
+                .map(|l| l.into_owned())
             });
         sessions.push(SessionSummary {
             session_id: session_id.to_string(),

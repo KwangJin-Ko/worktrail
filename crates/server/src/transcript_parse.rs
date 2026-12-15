@@ -42,7 +42,7 @@ use workspace_core::prompt_topic::strip_leading_blocks;
 use workspace_core::redact::Redactor;
 use workspace_core::text::truncate_chars;
 use workspace_core::time::parse_ts;
-use workspace_core::{BashFailedPayload, BashPayload};
+use workspace_core::{BashFailedPayload, BashPayload, PromptFrom};
 
 /// One thing read from the transcript, in file order.
 #[derive(Clone, Debug, PartialEq)]
@@ -58,6 +58,8 @@ pub enum DraftKind {
         prompt_id: Option<String>,
         uuid: Option<String>,
         text: String,
+        /// Who delivered it, when no person typed it.
+        from: Option<PromptFrom>,
     },
     /// The path is made relative to the project root by the caller, which knows the root.
     FileEdit {
@@ -216,6 +218,11 @@ fn typed_text(text: &str) -> Option<String> {
         let args = tag_inner(t, "command-args").unwrap_or("");
         let slash = if name.starts_with('/') { "" } else { "/" };
         return Some(format!("{slash}{name} {args}").trim().to_string());
+    }
+    // A task, message, report or notification another session or Claude Code delivered:
+    // the prompt mapping reads who sent it and what it says.
+    if workspace_core::delivered_message::read(t).is_some() {
+        return Some(t.to_string());
     }
     // Blocks the harness put above the typed text (a reminder, the file open in the IDE)
     // are not part of the prompt; a line that is nothing but blocks is not a prompt.
@@ -402,6 +409,7 @@ impl<'r> TranscriptParser<'r> {
                     prompt_id,
                     uuid,
                     text: p.text,
+                    from: p.from,
                 },
             });
         }
@@ -606,7 +614,11 @@ mod tests {
             Some("/review")
         );
         assert_eq!(typed_text("<local-command-stdout>done</local-command-stdout>"), None);
-        assert_eq!(typed_text("<task-notification><task-id>1</task-id></task-notification>"), None);
+        // A notification Claude Code delivered is kept for the prompt mapping to read.
+        assert_eq!(
+            typed_text("<task-notification><task-id>1</task-id></task-notification>").as_deref(),
+            Some("<task-notification><task-id>1</task-id></task-notification>")
+        );
         assert_eq!(typed_text("   "), None);
         // Harness text is not a prompt; what a person typed below it is.
         assert_eq!(typed_text("<system-reminder>\nToday is Monday.\n</system-reminder>"), None);
@@ -805,7 +817,7 @@ mod tests {
         assert_eq!(s.drafts.len(), 3, "{:?}", s.drafts);
         assert!(matches!(&s.drafts[0].kind, DraftKind::FileEdit { file, agent: true, .. } if file == "b.rs"));
         assert!(
-            matches!(&s.drafts[1].kind, DraftKind::Prompt { text, prompt_id: None, uuid: Some(u) } if text == "이것도 봐줘" && u == "q-1")
+            matches!(&s.drafts[1].kind, DraftKind::Prompt { text, prompt_id: None, uuid: Some(u), .. } if text == "이것도 봐줘" && u == "q-1")
         );
         assert!(matches!(&s.drafts[2].kind, DraftKind::Compact { trigger: Some(t), .. } if t == "auto"));
         // The first and last time come from the main conversation only.

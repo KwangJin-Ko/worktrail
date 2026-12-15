@@ -17,6 +17,7 @@
   import ProjectChip from './ProjectChip.svelte';
   import WorkStateControl from './WorkStateControl.svelte';
   import { tr } from '../lib/i18n';
+  import { handedOverBy, senderName } from '../lib/delivered';
 
   /** A session without an end record still counts as running this long after its last activity. */
   const LIVE_WINDOW_MS = 30 * 60_000;
@@ -62,6 +63,7 @@
   const zone = $derived(tz());
   const origin = $derived(originOf(entry));
   const facts = $derived(entry.facts);
+  const handover = $derived(handedOverBy(facts));
   const shown = $derived(open || editing || isNew);
   const outline = $derived(entryOutline(entry.body_md, entry.title));
   const displayBody = $derived(bodyForDisplay(entry.body_md, entry.title));
@@ -276,6 +278,11 @@
           <span class="badges">
             {#if entry.work_state}
               <span class={`wstate s-${entry.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[entry.work_state]}</span>
+            {/if}
+            {#if handover}
+              <span class="badge" title={tr('이 세션은 다른 세션이 시작시키며 일을 맡겼습니다. 제목은 맡긴 내용입니다.')}>
+                {handover.name ? tr('맡김 · {name}', { name: senderName(handover.name) }) : tr('다른 세션이 맡김')}
+              </span>
             {/if}
             {#if entry.pending_md}<span class="badge warn" title={tr('직접 고친 뒤에 기록된 새 활동이 따로 보관되어 있습니다')}>{tr('새 활동')}</span>{/if}
             {#if liveState === 'live'}

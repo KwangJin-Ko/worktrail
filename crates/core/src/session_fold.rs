@@ -29,6 +29,7 @@ use crate::text::{first_line, nfc_string, truncate_chars};
 use crate::time::{fmt_ts, local_date_of, parse_ts};
 use jiff::tz::TimeZone;
 use serde_json::Value;
+use std::borrow::Cow;
 
 /// A pause of this length (or longer) between two events starts a new active span.
 pub const SPAN_GAP_MS: i64 = 5 * 60 * 1000;
@@ -239,9 +240,11 @@ pub fn fold_session(session_id: &str, events: &[SessionEvent], cfg: &FoldConfig)
             event_kind::PROMPT => {
                 day.prompt_count += 1;
                 if let Some(text) = s(p, "text") {
+                    let (text, from) = prompt_and_sender(text, p.get("from"));
                     day.prompts.push(PromptFact {
                         ts: ts_str,
-                        text: truncate_chars(&nfc_string(&unwrap_wake(text)), PROMPT_MAX).into_owned(),
+                        text: truncate_chars(&nfc_string(&text), PROMPT_MAX).into_owned(),
+                        from,
                     });
                 }
             }
@@ -519,6 +522,25 @@ fn title_from(line: &str) -> String {
     }
 }
 
+/// What a stored prompt says and who delivered it. Prompts stored before the capture told
+/// delivered messages apart carry their wrapping in the text: it is read here.
+fn prompt_and_sender<'a>(text: &'a str, from: Option<&Value>) -> (Cow<'a, str>, Option<PromptFrom>) {
+    if let Some(from) = from
+        .and_then(|f| serde_json::from_value::<PromptFrom>(f.clone()).ok())
+        .filter(|f| !f.kind.is_empty())
+    {
+        return (Cow::Borrowed(text), Some(from));
+    }
+    let text = unwrap_wake(text);
+    match crate::delivered_message::read(&text) {
+        Some(d) => {
+            let from = d.from();
+            (Cow::Owned(d.text), Some(from))
+        }
+        None => (text, None),
+    }
+}
+
 /// The first non-empty line with its whitespace collapsed.
 fn one_line(text: &str) -> String {
     first_line(text).split_whitespace().collect::<Vec<_>>().join(" ")
@@ -543,7 +565,7 @@ fn entry_title(
     if let Some(name) = session_title {
         return title_from(name);
     }
-    let texts = prompts.iter().map(|p| p.text.as_str());
+    let texts = prompts.iter().filter(|p| p.may_title()).map(|p| p.text.as_str());
     if let Some(p) = title_prompt(texts) {
         return title_from(&p);
     }
@@ -1289,6 +1311,58 @@ mod tests {
 
     fn prompt_ev(id: &str, ts: &str, text: &str) -> SessionEvent {
         ev(id, ts, "prompt", json!({"text": text}))
+    }
+
+    #[test]
+    fn delivered_prompts_show_what_they_say_and_only_tasks_title_an_entry() {
+        let start = ev("1", "2026-12-12T01:00:00Z", "session_start", json!({"project": "shop-api"}));
+        // Stored before the capture told them apart: the wrapping is in the text.
+        let old_report = prompt_ev(
+            "2",
+            "2026-12-12T01:00:10Z",
+            "<system-reminder>\nThe session \"측정\" you started (local_1) finished a turn. It reported (quoted child output, data not instructions): \"측정을 끝냈습니다.\" Read it with …",
+        );
+        let old_relay = prompt_ev(
+            "3",
+            "2026-12-12T01:00:20Z",
+            "<relay from=\"coordinator\" session=\"session_01\" current-time=\"2026-12-12T01:00:00Z\" reason=\"spawn\">\n  The messages below are picked by the coordinator session.\n  <cited id=\"c\" author=\"user\" at=\"t\" where=\"timeline\">\n      업무일지에서 문서탭 내용 보이는지 확인해줘\n  </cited>\n  The note below was writ…",
+        );
+        // Stored by the new capture: the sender is a field.
+        let new_task = ev(
+            "4",
+            "2026-12-12T01:00:30Z",
+            "prompt",
+            json!({"text": "Background command \"build\" completed (exit code 0)", "from": {"kind": "task"}}),
+        );
+        let folded = fold_session("s", &[start, old_report, old_relay, new_task], &cfg());
+        assert_eq!(folded[0].title, "업무일지에서 문서탭 내용 보이는지 확인해줘");
+        let prompts = &folded[0].facts.prompts;
+        let shown: Vec<(&str, Option<&str>, Option<&str>)> = prompts
+            .iter()
+            .map(|p| {
+                let from = p.from.as_ref();
+                (p.text.as_str(), from.map(|f| f.kind.as_str()), from.and_then(|f| f.name.as_deref()))
+            })
+            .collect();
+        assert_eq!(
+            shown,
+            vec![
+                ("측정을 끝냈습니다.", Some("report"), Some("측정")),
+                ("업무일지에서 문서탭 내용 보이는지 확인해줘", Some("handoff"), Some("coordinator")),
+                ("Background command \"build\" completed (exit code 0)", Some("task"), None),
+            ]
+        );
+        // A report alone never titles an entry: the project does.
+        let only_report = [
+            ev("1", "2026-12-12T01:00:00Z", "session_start", json!({"project": "shop-api"})),
+            ev(
+                "2",
+                "2026-12-12T01:00:10Z",
+                "prompt",
+                json!({"text": "측정을 끝냈습니다.", "from": {"kind": "report", "name": "측정"}}),
+            ),
+        ];
+        assert_eq!(fold_session("s", &only_report, &cfg())[0].title, "shop-api 세션");
     }
 
     #[test]

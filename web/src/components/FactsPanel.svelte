@@ -4,6 +4,7 @@
   import { fmtMinutes, fmtTime, fmtTimeRange } from '../lib/time';
   import { tz } from '../lib/stores.svelte';
   import { tr } from '../lib/i18n';
+  import { deliveredLabel, deliveredMeaning } from '../lib/delivered';
 
   let { facts }: { facts: Facts } = $props();
 
@@ -92,7 +93,15 @@
       <h4>{tr('프롬프트')} <span class="n">{facts.prompts.length}</span></h4>
       <ul>
         {#each facts.prompts as p, i (i)}
-          <li class="line"><span class="time mono">{fmtTime(p.ts, zone)}</span><span class="grow">{p.text}</span></li>
+          <li class="line">
+            <span class="time mono">{fmtTime(p.ts, zone)}</span>
+            {#if p.from}
+              <span class="badge from" title={deliveredMeaning(p.from)}>{deliveredLabel(p.from)}</span>
+              <span class="grow said">{p.text || tr('(내용이 남아 있지 않습니다)')}</span>
+            {:else}
+              <span class="grow">{p.text}</span>
+            {/if}
+          </li>
         {/each}
       </ul>
     </section>
@@ -153,6 +162,17 @@
   }
   .time {
     color: var(--text-3);
+  }
+  .from {
+    flex: none;
+    max-width: 16em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .said {
+    white-space: pre-line;
+    color: var(--text-2);
   }
   .sha {
     color: var(--actual);

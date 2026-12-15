@@ -86,7 +86,7 @@ interface Facts {
          commits: { sha: string; subject: string }[] };
   active_spans: [string, string][];   // [start, end] UTC; a gap of 5+ minutes starts a new span
   active_minutes: number;
-  prompts: { ts: string; text: string }[];
+  prompts: { ts: string; text: string; from?: { kind: string; name?: string } }[];
   files: { path: string; edits: number; via: 'tool' | 'git' }[];
   commands: { ts: string; cmd: string; desc: string | null; status: 'ok' | 'failed' }[];
   tests: { ts: string; cmd: string; status: 'passed' | 'failed' | 'unknown'; summary: string | null }[];
@@ -299,7 +299,7 @@ Event kinds and payloads (all strings already redacted and truncated by the clie
 | kind | payload |
 |---|---|
 | `session_start` | `{source: string, project: string, git_root_name: string|null, branch: string|null, head_sha: string|null, model: string|null}` |
-| `prompt` | `{text: string}` |
+| `prompt` | `{text: string, from?: {kind: string, name?: string}}`: `from` is set when no person typed the prompt (see "Delivered prompts" below); `text` is then what the message says, without its wrapping |
 | `file_edit` | `{tool: string, path: string, agent: boolean}` (path relative to git root) |
 | `bash` | `{command: string, description: string|null, test: {status: 'passed'|'failed'|'unknown', summary: string|null} | null, branch?: string, commits?: {sha: string, subject: string}[]}` (`branch`/`commits`: read from `git commit` output by the server-side mapping) |
 | `bash_failed` | `{command: string, exit_code: number|null, error_first_line: string|null, is_test: boolean}` |
@@ -596,3 +596,22 @@ Commands: `worktrail app key` (public key), `app status`, `app publish <file> --
 - Renames (through `PATCH` or `doc_write`): the renamed item's own links to itself follow in the same revision; a heading link `[[title#heading]]` now follows also when the title itself holds a `#`, and a link that leads to another item (`[[회의 #2]]` when `회의` is renamed) is left alone. A heading link is recorded as a mention of the longest title it can be read as (`[[회의 #2#결정]]` of `회의 #2` when that exists).
 - The request body limit of `/mcp` is 8 MB (was axum's default of 2 MB).
 - UI: the history labels `mcp` revisions "Claude 가 수정". The documents view saves title and body with `If-Match` set to the version those texts were loaded from (not to the newest version it has heard of); on `409` it repeats the save on top of `current` when the texts being saved are unchanged there, and shows the conflict otherwise. While nothing is unsaved (typing the editor has not reported yet counts, and so does a word still being composed) it takes over a newer version of the open page: when the tab is looked at again and every 5 seconds while it is in view; the list of documents is reloaded with it. A takeover keeps the focus and puts the caret back at the text it was at; undo does not bring the replaced version back. After a save the version moves on only when the texts that were not part of it are the ones the drafts started from; a page that is left is saved on top of the answer of a save that was on its way (or not again, when that save stored it all), never on top of the version the list has. The history dialog keeps the chosen revision, and the docked properties panel what is being typed, when the list is loaded again; a list reload that fails keeps the list on screen. The decisions are in `web/src/lib/doc-sync.ts` with unit tests; `npm run check:sync` (web/scripts/doc-sync-check.mjs) checks them in a browser against a scratch server.
+
+## Added 2026-12-15: delivered prompts
+
+Some user turns are not typed by a person: another session or Claude Code delivers them. The prompt mapping (`workspace_core::delivered_message`) reads them before the length limit and stores what they say plus `from`:
+
+| `from.kind` | what it is | wrapping Claude Code uses |
+|---|---|---|
+| `handoff` | the session that started this one gave it its task | `Task (from the session that started this one):` / `Background (…):` sections; `<relay … reason="spawn">` (the user's own words in `<cited author="user">` come first, then the `<note>`); a `<cross-session-message>` starting with `[Handoff from the "…" session]` |
+| `message` | another session wrote to this one | `<cross-session-message from-name="…">`; `<relay>` without `reason="spawn"` |
+| `report` | a session this one started finished a turn and reported | `<system-reminder>The session "<name>" you started (…) finished a turn. It reported (…): "…"` |
+| `waiting` | the same, and it waits for the user | the same with `… and then reported that it was waiting on the user` |
+| `task` | a background task (command, workflow, monitor) of this session ended or spoke | `<task-notification>` (its `<summary>` and `<event>`) |
+
+`from.name` is the sending session's name when the wrapping gives one (`coordinator` is the Claude app conversation that starts sessions). A reminder or notification above text a person typed is not a delivered prompt: the typed text is the prompt, as before.
+
+- The fold reads the same wrappings in prompts stored before this change, so `worktrail refold` turns them into `text` + `from` as well.
+- Titles: only `handoff` and `message` prompts may title an entry (like typed prompts); reports and notifications never do.
+- The transcript import keeps delivered prompts (it used to drop every harness block) and stores them the same way.
+- The web shows each delivered prompt with its kind and sender in the facts panel, and a card whose session was started by another one gets a "맡김" badge.

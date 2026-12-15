@@ -14,8 +14,8 @@
 //! What is never recorded: tool output, file contents, old/new strings of an edit.
 
 use crate::model::{
-    BashFailedPayload, BashPayload, Commit, FileEditPayload, GitStatusEntry, PromptPayload, SessionEndPayload, SessionStartPayload,
-    StopPayload,
+    BashFailedPayload, BashPayload, Commit, FileEditPayload, GitStatusEntry, PromptFrom, PromptPayload, SessionEndPayload,
+    SessionStartPayload, StopPayload,
 };
 use crate::redact::Redactor;
 use crate::test_commands;
@@ -23,6 +23,8 @@ use crate::text::truncate_chars;
 use serde_json::Value;
 
 pub const PROMPT_MAX: usize = 500;
+/// The name of the session that delivered a prompt, in characters.
+pub const SENDER_MAX: usize = 120;
 pub const COMMAND_MAX: usize = 300;
 pub const DESCRIPTION_MAX: usize = 200;
 pub const LAST_MESSAGE_MAX: usize = 4000;
@@ -261,6 +263,18 @@ pub fn session_start(input: &Value, ctx: &Ctx, head: &Head, is_git: bool) -> Ses
 /// text are left out.
 pub fn prompt(input: &Value, ctx: &Ctx) -> Option<PromptPayload> {
     let text = non_empty(str_field(input, "prompt"))?;
+    // A task, message, report or notification another session or Claude Code delivered:
+    // stored as what it says and who sent it, so its wrapping neither uses up the length
+    // limit nor shows in the journal.
+    if let Some(d) = crate::delivered_message::read(text) {
+        return Some(PromptPayload {
+            text: clip(ctx.redactor.redact(&d.text), PROMPT_MAX),
+            from: Some(PromptFrom {
+                kind: d.kind.to_string(),
+                name: d.name.map(|n| clip(ctx.redactor.redact(&n), SENDER_MAX)),
+            }),
+        });
+    }
     // Blocks the harness put above the typed text (`<system-reminder>…`) would use up the
     // length limit and hide what was asked. A prompt that is nothing but blocks stays as
     // it is: deciding that it is not a prompt is up to the caller.
@@ -270,6 +284,7 @@ pub fn prompt(input: &Value, ctx: &Ctx) -> Option<PromptPayload> {
     };
     Some(PromptPayload {
         text: clip(ctx.redactor.redact(text), PROMPT_MAX),
+        from: None,
     })
 }
 
@@ -566,6 +581,32 @@ mod tests {
         assert!(with_ctx(|ctx| prompt(&json!({"prompt": "   "}), ctx)).is_none());
         assert!(with_ctx(|ctx| prompt(&json!({"prompt": 42}), ctx)).is_none());
         assert!(with_ctx(|ctx| prompt(&json!({}), ctx)).is_none());
+    }
+
+    #[test]
+    fn a_delivered_prompt_is_stored_as_what_it_says_and_who_sent_it() {
+        // The wrapping would use up the length limit: the note comes after a long preamble.
+        let preamble = "The server wrote this line. ".repeat(30);
+        let relay = format!(
+            "<relay from=\"coordinator\" session=\"s1\" reason=\"spawn\">\n  {preamble}\n  <cited author=\"user\" at=\"t\">\n    발표자료 디자인 바꿔줘. 토큰은 sk-abcdefghijklmnopqrstuvwxyz012345\n  </cited>\n</relay>"
+        );
+        let p = with_ctx(|ctx| prompt(&json!({"prompt": relay}), ctx)).unwrap();
+        assert!(p.text.starts_with("발표자료 디자인 바꿔줘."), "{}", p.text);
+        assert!(p.text.contains("[REDACTED]") && !p.text.contains("sk-abcdefghijklmnop"));
+        assert_eq!(
+            p.from,
+            Some(PromptFrom {
+                kind: "handoff".into(),
+                name: Some("coordinator".into()),
+            })
+        );
+        assert_eq!(
+            serde_json::to_value(&p).unwrap()["from"],
+            json!({"kind": "handoff", "name": "coordinator"})
+        );
+        // A prompt a person typed has no sender, and none is written out.
+        let typed = with_ctx(|ctx| prompt(&json!({"prompt": "로그인 고쳐줘"}), ctx)).unwrap();
+        assert_eq!(serde_json::to_value(&typed).unwrap(), json!({"text": "로그인 고쳐줘"}));
     }
 
     #[test]

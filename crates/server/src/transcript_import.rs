@@ -47,7 +47,7 @@ use std::io::Write;
 use std::time::Instant;
 use workspace_core::hook_event_mapping as mapping;
 use workspace_core::time::{fmt_ts, now_ms, parse_ts};
-use workspace_core::{SessionEvent, event_kind};
+use workspace_core::{PromptPayload, SessionEvent, event_kind};
 
 /// Largest request body (as sent, compressed or not).
 pub const MAX_BODY_BYTES: u64 = 512 * 1024 * 1024;
@@ -368,7 +368,12 @@ fn build_events(parsed: &ParsedSession, project: &str, root: &str, live: &LiveEv
 
     for d in &parsed.drafts {
         match &d.kind {
-            DraftKind::Prompt { prompt_id, uuid, text } => {
+            DraftKind::Prompt {
+                prompt_id,
+                uuid,
+                text,
+                from,
+            } => {
                 let id = match (prompt_id.as_deref(), uuid.as_deref()) {
                     (Some(pid), _) => {
                         let nth = prompt_uses.entry(pid).or_insert(0);
@@ -384,7 +389,16 @@ fn build_events(parsed: &ParsedSession, project: &str, root: &str, live: &LiveEv
                     covered += 1;
                     continue;
                 }
-                out.push(event(id, d.ts, event_kind::PROMPT, json!({"text": text})));
+                let payload = PromptPayload {
+                    text: text.clone(),
+                    from: from.clone(),
+                };
+                out.push(event(
+                    id,
+                    d.ts,
+                    event_kind::PROMPT,
+                    serde_json::to_value(payload).unwrap_or(Value::Null),
+                ));
             }
             DraftKind::FileEdit {
                 tool_use_id,

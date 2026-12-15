@@ -107,6 +107,30 @@ const en: Record<string, string> = {
   '테스트 {n}': 'Tests {n}',
   '커밋 {n}': 'Commits {n}',
   '프롬프트 {n}': 'Prompts {n}',
+  '다른 세션이 맡김': 'Handed over by another session',
+  '맡김 · {name}': 'Handed over · {name}',
+  '이 세션은 다른 세션이 시작시키며 일을 맡겼습니다. 제목은 맡긴 내용입니다.':
+    'Another session started this one and handed it its task. The title is that task.',
+
+  // Delivered prompts (lib/delivered.ts, FactsPanel)
+  '맡긴 일': 'Handed-over task',
+  '세션 메시지': 'Session message',
+  '세션 보고': 'Session report',
+  '답 기다림': 'Waiting for you',
+  '작업 알림': 'Task notice',
+  '전달됨': 'Delivered',
+  'Claude 앱 대화': 'Claude app conversation',
+  '(내용이 남아 있지 않습니다)': '(nothing of it was kept)',
+  '이 세션을 시작한 다른 세션이 맡긴 일입니다. 사람이 이 세션에 직접 쓴 글이 아닙니다.':
+    'A task the session that started this one handed over. No person typed it in this session.',
+  '다른 세션이 이 세션에 보낸 메시지입니다.': 'A message another session sent to this one.',
+  '이 세션이 시작한 다른 세션이 한 차례 일을 끝내고 보낸 보고입니다.':
+    'A report from a session this one started, sent when it finished a turn.',
+  '이 세션이 시작한 다른 세션이 보고하고 사용자의 답을 기다리고 있습니다.':
+    'A session this one started reported back and is waiting for your answer.',
+  '이 세션이 뒤에서 돌린 작업(명령, 워크플로, 모니터)이 끝났거나 알린 내용입니다.':
+    'A background task of this session (a command, a workflow, a monitor) finished or reported.',
+  '다른 세션이나 Claude Code 가 전달한 글입니다.': 'Text another session or Claude Code delivered.',
   '저장하지 못했습니다.': 'Could not save.',
   '새 칸을 저장하지 못했습니다.': 'Could not save the new entry.',
   '새 활동을 본문 아래에 합쳤습니다.': 'Merged the new activity below the body.',

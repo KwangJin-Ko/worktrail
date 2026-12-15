@@ -224,6 +224,41 @@ pub struct Commit {
 pub struct PromptFact {
     pub ts: String,
     pub text: String,
+    /// Set when no person typed the prompt in this session: another session (or Claude Code
+    /// itself) delivered it. `text` is then what the message says, without its wrapping.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<PromptFrom>,
+}
+
+impl PromptFact {
+    /// Whether the prompt may title a journal entry: typed by a person, or a task or message
+    /// another session gave this one. Reports and notifications never do.
+    pub fn may_title(&self) -> bool {
+        self.from.as_ref().is_none_or(|f| f.asks())
+    }
+}
+
+/// Who delivered a prompt that no person typed in the session. See
+/// [`crate::delivered_message`].
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[serde(default)]
+pub struct PromptFrom {
+    /// One of [`crate::delivered_message::kind`]: `handoff`, `message`, `report`,
+    /// `waiting`, `task`.
+    pub kind: String,
+    /// The other session's name, when the message gives one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+impl PromptFrom {
+    /// A task or a message: something this session was asked, not a report back to it.
+    pub fn asks(&self) -> bool {
+        matches!(
+            self.kind.as_str(),
+            crate::delivered_message::kind::HANDOFF | crate::delivered_message::kind::MESSAGE
+        )
+    }
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -369,6 +404,10 @@ pub struct SessionStartPayload {
 #[serde(default)]
 pub struct PromptPayload {
     pub text: String,
+    /// Set for a prompt another session (or Claude Code itself) delivered; `text` is then
+    /// what it says, without its wrapping.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<PromptFrom>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
@@ -560,7 +599,14 @@ mod tests {
             serde_json::to_value(&p).unwrap(),
             json!({"command": "cargo test", "description": null, "test": {"status": "passed", "summary": "12 passed"}})
         );
-        let ev = SessionEvent::new(event_kind::PROMPT, 0, PromptPayload { text: "안녕".into() });
+        let ev = SessionEvent::new(
+            event_kind::PROMPT,
+            0,
+            PromptPayload {
+                text: "안녕".into(),
+                from: None,
+            },
+        );
         assert_eq!(ev.id.len(), 26);
         assert_eq!(ev.ts, "1970-01-01T00:00:00.000Z");
         assert_eq!(ev.payload, json!({"text": "안녕"}));

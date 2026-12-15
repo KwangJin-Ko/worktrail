@@ -20,7 +20,7 @@ export interface Facts {
   };
   active_spans: [string, string][];
   active_minutes: number;
-  prompts: { ts: string; text: string }[];
+  prompts: { ts: string; text: string; from?: PromptFrom }[];
   files: { path: string; edits: number; via: 'tool' | 'git' }[];
   commands: { ts: string; cmd: string; desc: string | null; status: 'ok' | 'failed' }[];
   tests: { ts: string; cmd: string; status: TestStatus; summary: string | null }[];
@@ -276,4 +276,10 @@ export interface ApiErrorBody {
   error: string;
   message?: string;
   current?: Item;
+}
+
+/** Who delivered a prompt no person typed in the session (see `lib/delivered.ts`). */
+export interface PromptFrom {
+  kind: 'handoff' | 'message' | 'report' | 'waiting' | 'task' | string;
+  name?: string;
 }

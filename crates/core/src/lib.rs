@@ -8,6 +8,8 @@
 //! - [`time`]: timestamp parsing/formatting and the journal `local_date` rule.
 //! - [`text`]: NFC normalisation and character-safe truncation.
 //! - [`prompt_topic`]: which stored prompts say what a session was about (entry titles).
+//! - [`delivered_message`]: prompts another session or Claude Code delivered (a handed-over
+//!   task, a message, a report, a task notification): who sent them and what they say.
 //! - [`redact`]: best-effort secret redaction (design section 7.5).
 //! - [`session_fold`]: deterministic fold of one session's events into per-day journal entries.
 //! - [`search_query`]: search query parser (contract "Query rules") and snippet builder.
@@ -18,6 +20,7 @@
 //!   hint, shared by the stdio MCP server of the native client and the server's `/mcp`.
 
 pub mod app_release;
+pub mod delivered_message;
 pub mod hook_event_mapping;
 pub mod journal_tool;
 pub mod model;
