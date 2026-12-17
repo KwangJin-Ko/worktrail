@@ -320,6 +320,35 @@ describe('what an edited block is written as', () => {
   });
 });
 
+describe('picture width', () => {
+  it('shows the stored width, keeps the text as written and writes a new width into the alt text', async () => {
+    const h = await open('앞 ![사진|320](/files/a.png) 뒤 ![아이콘](/files/b.png)\n');
+    const imgs = [...h.view.dom.querySelectorAll<HTMLImageElement>('img[src]')];
+    expect(imgs.map((i) => [i.getAttribute('alt'), i.style.width])).toEqual([['사진', '320px'], ['아이콘', '']]);
+    expect(h.view.dom.querySelectorAll('.ws-img-handle')).toHaveLength(4);
+    expect(h.getMarkdown()).toBe('앞 ![사진|320](/files/a.png) 뒤 ![아이콘](/files/b.png)\n');
+    let at = -1;
+    h.view.state.doc.descendants((n, pos) => {
+      if (n.type.name === 'image' && at < 0) at = pos;
+    });
+    const node = h.view.state.doc.nodeAt(at)!;
+    h.view.dispatch(h.view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, width: 200 }));
+    h.flush();
+    expect(h.getMarkdown()).toBe('앞 ![사진|200](/files/a.png) 뒤 ![아이콘](/files/b.png)\n');
+    expect(h.view.dom.querySelector('img')!.style.width).toBe('200px');
+    h.view.dispatch(h.view.state.tr.setNodeMarkup(at, undefined, { ...node.attrs, width: null }));
+    h.flush();
+    expect(h.getMarkdown()).toBe('앞 ![사진](/files/a.png) 뒤 ![아이콘](/files/b.png)\n');
+  });
+
+  it('an icon and a remote picture get no handles', async () => {
+    const h = await open('![:웃음:](/files/i.png) ![원격|300](https://example.invalid/x.png)\n');
+    expect(h.view.dom.querySelector('.ws-img')).toBeNull();
+    expect(h.view.dom.querySelector('.img-chip')?.textContent).toBe('이미지: 원격');
+    expect(h.getMarkdown()).toBe('![:웃음:](/files/i.png) ![원격|300](https://example.invalid/x.png)\n');
+  });
+});
+
 describe('unsafe content', () => {
   it('a remote image is not turned into an <img>, a local one is', async () => {
     const h = await open('![원격](https://example.invalid/x.png) ![로컬](/files/a.png)\n');

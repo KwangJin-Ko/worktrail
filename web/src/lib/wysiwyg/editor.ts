@@ -38,6 +38,8 @@ import { createSuggest, type LinkSource } from './suggest';
 import { isRecordCode, scrollToHeading, wikiParts } from '../heading-links';
 import { fileInfo, linkDecor, shortLinkText } from '../file-links';
 import { foldPlugin } from './fold';
+import { imageResizePlugin } from './image-resize';
+import { imageWidth, joinImageAlt, splitImageAlt } from '../image-size';
 
 /**
  * Pasted text that is written as Markdown is read as Markdown, also when the clipboard has an HTML
@@ -140,21 +142,26 @@ const DEBOUNCE_MS = 160;
 // document on its way in, and an <img> element starts loading as soon as it has a src.
 const safeImage = imageSchema.extendSchema((prev) => (ctx) => {
   const base = prev(ctx);
+  /** A width given in HTML is kept only for a stored picture (an outside page's sizes mean nothing here). */
+  const widthOf = (src: string, value: string | null | undefined): number | null => (LOCAL_SRC.test(src) ? imageWidth(value) : null);
   return {
     ...base,
+    // The width the picture is shown at, written into the Markdown as ![name|width](…).
+    attrs: { ...base.attrs, width: { default: null } },
     parseDOM: [
       {
         tag: 'img[src]',
         getAttrs: (dom) => {
           const el = dom as HTMLElement;
-          return { src: el.getAttribute('src') ?? '', alt: el.getAttribute('alt') ?? '', title: el.getAttribute('title') ?? '' };
+          const src = el.getAttribute('src') ?? '';
+          return { src, alt: el.getAttribute('alt') ?? '', title: el.getAttribute('title') ?? '', width: widthOf(src, el.getAttribute('width')) };
         },
       },
       {
         tag: 'span.img-chip[data-src]',
         getAttrs: (dom) => {
           const el = dom as HTMLElement;
-          return { src: el.dataset.src ?? '', alt: el.dataset.alt ?? '', title: el.dataset.title ?? '' };
+          return { src: el.dataset.src ?? '', alt: el.dataset.alt ?? '', title: el.dataset.title ?? '', width: imageWidth(el.dataset.width) };
         },
       },
     ],
@@ -162,7 +169,10 @@ const safeImage = imageSchema.extendSchema((prev) => (ctx) => {
       const src = String(node.attrs.src ?? '');
       const alt = String(node.attrs.alt ?? '');
       const title = String(node.attrs.title ?? '');
-      if (LOCAL_SRC.test(src)) return ['img', title ? { src, alt, title } : { src, alt }];
+      const width = imageWidth(node.attrs.width);
+      if (LOCAL_SRC.test(src)) {
+        return ['img', { src, alt, ...(title ? { title } : {}), ...(width ? { width: String(width) } : {}) }];
+      }
       return [
         'span',
         {
@@ -170,10 +180,28 @@ const safeImage = imageSchema.extendSchema((prev) => (ctx) => {
           'data-src': src,
           'data-alt': alt,
           'data-title': title,
+          ...(width ? { 'data-width': String(width) } : {}),
           title: tr('{src}\n외부 이미지는 자동으로 불러오지 않습니다.', { src }),
         },
         tr('이미지: {name}', { name: alt || src }),
       ];
+    },
+    parseMarkdown: {
+      match: base.parseMarkdown.match,
+      runner: (state, node, type) => {
+        const { alt, width } = splitImageAlt((node.alt as string | null) ?? '');
+        state.addNode(type, { src: node.url as string, alt, title: (node.title as string | null) ?? '', width });
+      },
+    },
+    toMarkdown: {
+      match: base.toMarkdown.match,
+      runner: (state, node) => {
+        state.addNode('image', undefined, undefined, {
+          title: node.attrs.title,
+          url: node.attrs.src,
+          alt: joinImageAlt(String(node.attrs.alt ?? ''), node.attrs.width),
+        });
+      },
     },
   };
 });
@@ -611,6 +639,7 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
     .use(tableSizes)
     .use(taskListInputRule)
     .use(safeImage)
+    .use($prose(() => imageResizePlugin()))
     .use(decoratedLink)
     .use(history)
     .use(filesPlugin)

@@ -1,5 +1,6 @@
 // What a collapsed journal card says under its title, read from the Markdown body.
 // Auto-written bodies use the fixed sections 요약 / 한 일 / 최종 선택과 이유 / 테스트 / 남은 일.
+import { splitImageAlt } from './image-size';
 
 export interface EntryOutline {
   /** One line that adds something to the title ('' when the body has nothing more to say). */
@@ -20,7 +21,7 @@ const TODO = '남은 일';
 /** Inline Markdown marks removed, for a line of plain text. */
 export function plainInline(text: string): string {
   return text
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => splitImageAlt(alt).alt)
     .replace(/\[\[([^\][|]+)\|([^\][]+)\]\]/g, '$2')
     .replace(/\[\[([^\][]+)\]\]/g, '$1')
     .replace(/(?<![\w\])])\[([^\][]+)\]\([^)\s]*(?:\s+"[^"]*")?\)/g, '$1')

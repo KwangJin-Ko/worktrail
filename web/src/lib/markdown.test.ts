@@ -81,6 +81,13 @@ describe('renderMarkdown', () => {
     expect(links[0].getAttribute('rel')).toContain('noopener');
   });
 
+  it('shows a picture at the width written after its name', () => {
+    const el = dom(renderMarkdown('![사진|320](/files/a.png) ![그냥](/files/b.png) ![원격|300](https://example.invalid/x.png)'));
+    const imgs = [...el.querySelectorAll('img')].map((i) => [i.getAttribute('alt'), i.getAttribute('width')]);
+    expect(imgs).toEqual([['사진', '320'], ['그냥', null]]);
+    expect(el.querySelector('a.remote-img')?.textContent).toBe('이미지: 원격');
+  });
+
   it('a javascript: image address gives neither an image nor a link to it', () => {
     const el = dom(renderMarkdown('![x](javascript:alert(1))'));
     expect(el.querySelector('img')).toBeNull();

@@ -54,6 +54,48 @@
   font-size: 0.92em;
   color: var(--text-2);
 }
+/* a stored picture: once selected, a handle at each bottom corner sizes it (wysiwyg/image-resize.ts) */
+.ws-prose .ws-img {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: bottom;
+  line-height: 0;
+}
+.ws-prose .ws-img > img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.ws-prose .ws-img-handle {
+  position: absolute;
+  bottom: -5px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--surface, #fff);
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  touch-action: none;
+  display: none;
+  z-index: 1;
+}
+.ws-prose .ws-img-handle.left {
+  left: -5px;
+  cursor: nesw-resize;
+}
+.ws-prose .ws-img-handle.right {
+  right: -5px;
+  cursor: nwse-resize;
+}
+.ws-prose[contenteditable="true"] .ws-img.ProseMirror-selectednode .ws-img-handle,
+.ws-prose[contenteditable="true"] .ws-img.resizing .ws-img-handle {
+  display: block;
+}
+.ws-prose .ws-img.resizing {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 .ws-prose .img-chip {
   display: inline-block;
   padding: 0 6px;

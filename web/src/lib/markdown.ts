@@ -7,6 +7,7 @@ import { linkDecor, shortLinkText } from './file-links';
 import { splitQuoteMarker } from './quote-kinds';
 import { highlightHtml } from './code-highlight';
 import { parseTableSizes } from './table-sizes';
+import { splitImageAlt } from './image-size';
 
 const md = new MarkdownIt({
   html: false,
@@ -49,12 +50,16 @@ md.inline.ruler.before('link', 'wikilink', (state, silent) => {
 
 // Remote images are not loaded: a stored text (also one written automatically from a session) must
 // not make the browser call an address of its choosing. They are shown as a link to open by hand.
-const defaultImage = md.renderer.rules.image!;
 md.renderer.rules.image = (tokens, idx, options, env, self) => {
   const token = tokens[idx];
   const src = String(token.attrGet('src') ?? '');
-  if (SAFE_SRC.test(src.trim())) return defaultImage(tokens, idx, options, env, self);
-  const alt = self.renderInlineAsText(token.children ?? [], options, env);
+  const { alt, width } = splitImageAlt(self.renderInlineAsText(token.children ?? [], options, env));
+  if (SAFE_SRC.test(src.trim())) {
+    // The width written after the name (![사진|320](…)) is the width it is shown at.
+    token.attrSet('alt', alt);
+    if (width) token.attrSet('width', String(width));
+    return `<img${self.renderAttrs(token)}>`;
+  }
   const label = md.utils.escapeHtml(tr('이미지: {name}', { name: alt || src }));
   return `<a class="remote-img" href="${md.utils.escapeHtml(src)}" title="${md.utils.escapeHtml(tr('외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.'))}">${label}</a>`;
 };

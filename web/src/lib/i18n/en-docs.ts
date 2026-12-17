@@ -24,6 +24,7 @@ const en: Record<string, string> = {
   // Links, images, files
   '아직 없는 문서 - 누르면 만들 수 있습니다': 'This document does not exist yet - click to create it',
   '이미지: {name}': 'Image: {name}',
+  '끌어서 크기 조절, 두 번 누르면 원래 크기': 'Drag to resize, double-click for the original size',
   '외부 이미지는 자동으로 불러오지 않습니다. 누르면 새 탭에서 엽니다.': 'Outside images are not loaded automatically. Click to open in a new tab.',
   '{src}\n외부 이미지는 자동으로 불러오지 않습니다.': '{src}\nOutside images are not loaded automatically.',
   '완료': 'Done',
