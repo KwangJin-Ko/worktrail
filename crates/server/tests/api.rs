@@ -357,6 +357,43 @@ async fn cookie_mutations_need_a_matching_origin() {
 // Items
 // ---------------------------------------------------------------------------------------
 
+/// 00:00 of today's calendar date in the test zone (Asia/Seoul), as the server writes it.
+fn start_of_local_today() -> String {
+    let tz = workspace_core::time::tz_or_utc("Asia/Seoul");
+    let today = workspace_core::time::local_date_of(now_ms(), &tz, 0);
+    fmt_ts(workspace_core::time::local_time_ms(&today, 0, 0, &tz).unwrap())
+}
+
+#[tokio::test]
+async fn a_new_document_starts_today_and_nothing_else_does() {
+    let t = TestApp::new().await;
+    let want = start_of_local_today();
+
+    let page = t.create(json!({"kind": "page", "title": "새 문서"})).await;
+    assert_eq!(page["start_at"], want.as_str());
+    assert_eq!(page["end_at"], Value::Null);
+    assert_eq!(page["all_day"], true);
+    // A start (or no start) the caller chose is kept.
+    let chosen = t
+        .create(json!({"kind": "page", "title": "정한 날", "start_at": "2026-03-01T15:00:00Z", "all_day": true}))
+        .await;
+    assert_eq!(chosen["start_at"], "2026-03-01T15:00:00.000Z");
+    let none = t.create(json!({"kind": "page", "title": "기간 없음", "start_at": null})).await;
+    assert_eq!(none["start_at"], Value::Null);
+    // An end before today: no start after it.
+    let ended = t
+        .create(json!({"kind": "page", "title": "지난 일", "end_at": "2020-01-01T14:59:00Z"}))
+        .await;
+    assert_eq!(ended["start_at"], Value::Null);
+    // Other kinds are as they were.
+    let task = t.create(json!({"kind": "task", "title": "할 일"})).await;
+    assert_eq!(task["start_at"], Value::Null);
+    // A document that already exists keeps its (empty) period when it is changed.
+    let id = id_of(&none);
+    let changed = t.patch(&format!("/api/v1/items/{id}"), json!({"title": "기간 없음 2"})).await;
+    assert_eq!(changed.body["start_at"], Value::Null);
+}
+
 #[tokio::test]
 async fn item_crud_revisions_restore_and_soft_delete() {
     let t = TestApp::new().await;

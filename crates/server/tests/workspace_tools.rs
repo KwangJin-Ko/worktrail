@@ -1427,6 +1427,12 @@ async fn doc_create_makes_a_document_once() {
     assert_eq!(made["title"], "준비물");
     assert_eq!(made["body_md"], "- [ ] 여권\n- [ ] 충전기");
     assert_eq!(made["source"], "manual");
+    // Like one made on the screen, its period starts today (Seoul) and has no end.
+    let tz = workspace_core::time::tz_or_utc("Asia/Seoul");
+    let today = workspace_core::time::local_date_of(workspace_core::time::now_ms(), &tz, 0);
+    let start = workspace_core::time::local_time_ms(&today, 0, 0, &tz).unwrap();
+    assert_eq!(made["start_at"], workspace_core::time::fmt_ts(start).as_str());
+    assert_eq!(made["end_at"], Value::Null);
     let id = id_of(made);
     // Whoever wrote the whole body holds its version.
     assert_eq!(version_in(&text), made["updated_at"].as_str().unwrap());
@@ -1560,7 +1566,9 @@ async fn workspace_search_finds_documents_entries_and_tasks() {
         text.contains(&format!("[일지 칸] 로그인 잠금 추가 · CC-7 · shop-api · 일지 2026-12-10 · {entry}")),
         "{text}"
     );
-    assert!(text.contains("[문서] 배포 절차 · - · - · 고친 날 20"), "{text}");
+    // A new document's period starts on the day it is made.
+    assert!(text.contains("[문서] 배포 절차 · - · - · 시작 20"), "{text}");
+    assert!(text.contains("[태스크·진행 중] 배포 전 점검 · - · shop-api · 고친 날 20"), "{text}");
     assert!(text.contains("«배포»"), "{text}");
     assert!(!text.chars().any(|c| c == '\u{1}' || c == '\u{2}'), "{text:?}");
     assert!(!text.contains("숨긴 프로젝트의 배포") && !text.contains("지운 배포 문서"), "{text}");
@@ -1611,7 +1619,10 @@ async fn workspace_search_finds_documents_entries_and_tasks() {
     let text = t.ok("workspace_search", json!({})).await;
     assert!(text.starts_with("최근에 바뀐 순서: 3건"), "{text}");
     // A dated item adds the day of its last change to its own date.
-    assert_eq!(text.matches("고친 날 20").count(), 3, "{text}");
+    // (the new document starts the day it was changed, so its own date says it; before 04:00
+    // the journal day of the change is the day before, and the change is added to it)
+    assert!(text.matches("고친 날 20").count() >= 2, "{text}");
+    assert!(text.contains("[문서] 배포 절차 · - · - · 시작 20"), "{text}");
     assert!(text.contains("일지 2026-12-10(고친 날 20"), "{text}");
     // Nothing found is an answer, not a failure, and says what may be why.
     let text = t.ok("workspace_search", json!({"query": "없는낱말"})).await;
@@ -1806,7 +1817,7 @@ async fn task_list_shows_the_board() {
     t.create(json!({"kind": "task", "title": "기획 중인 일", "status": "planning"}))
         .await;
     // A document that was put on the board.
-    t.create(json!({"kind": "page", "title": "보드에 올린 문서", "work_state": "doing"}))
+    t.create(json!({"kind": "page", "title": "보드에 올린 문서", "work_state": "doing", "start_at": null}))
         .await;
     t.create(json!({"kind": "task", "title": "숨긴 일", "status": "todo", "project": "secret"}))
         .await;

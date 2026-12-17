@@ -982,6 +982,9 @@ pub async fn create_item_tx(conn: &mut SqliteConnection, cfg: &Config, map: &Map
         rec.status.get_or_insert_with(|| "todo".to_string());
         rec.progress.get_or_insert(0);
     }
+    if kind == Kind::Page && !map.contains_key("start_at") {
+        default_page_start(&mut rec, cfg, now_ms());
+    }
     if rec.local_date.is_none() {
         rec.local_date = match (&rec.start_at, kind) {
             (Some(s), _) => parse_ts(s).map(|ms| cfg.local_date(ms)),
@@ -1025,6 +1028,24 @@ pub async fn create_item_tx(conn: &mut SqliteConnection, cfg: &Config, map: &Map
         rec = load_by_id(conn, &rec.id).await?.ok_or(ApiError::NotFound)?;
     }
     Ok(rec)
+}
+
+/// A new document's period starts on the owner's local calendar date (in `cfg.tz`, not UTC
+/// and not the journal day), at 00:00 like a start the owner picks in the 기간 box; the end
+/// is left open. Nothing is set when the caller's end is before that day.
+fn default_page_start(rec: &mut ItemRec, cfg: &Config, now: i64) {
+    let today = workspace_core::time::local_date_of(now, &cfg.tz, 0);
+    let Some(start) = workspace_core::time::local_time_ms(&today, 0, 0, &cfg.tz) else {
+        return;
+    };
+    if rec.end_at.as_deref().and_then(parse_ts).is_some_and(|end| end < start) {
+        return;
+    }
+    rec.start_at = Some(fmt_ts(start));
+    rec.all_day = true;
+    // Filed under the day the owner sees in the box: 00:00 falls before the journal-day
+    // boundary, so `cfg.local_date` of the start would be the day before.
+    rec.local_date.get_or_insert(today);
 }
 
 /// The document number in `props.code`: the owner writes it on a top-level document only
@@ -1147,7 +1168,9 @@ pub async fn patch_item_tx(
     // everything below a document continues that document.
     let tag_changed = crate::codes::tag_of(old.props.get()) != crate::codes::tag_of(rec.props.get());
     if rec.kind == "page"
-        && (changed.contains(&"parent_id") || tag_changed || crate::codes::code_of(old.props.get()) != crate::codes::code_of(rec.props.get()))
+        && (changed.contains(&"parent_id")
+            || tag_changed
+            || crate::codes::code_of(old.props.get()) != crate::codes::code_of(rec.props.get()))
     {
         if changed.contains(&"parent_id") || tag_changed {
             match rec.parent_id.clone() {
@@ -1692,5 +1715,29 @@ mod tests {
         let far = "2999-01-01T00:00:00.000Z";
         assert_eq!(next_stamp(Some(far)), "2999-01-01T00:00:00.001Z");
         assert!(next_stamp(Some("2000-01-01T00:00:00.000Z")).as_str() > "2026");
+    }
+
+    #[test]
+    fn a_new_document_starts_on_the_local_day() {
+        let cfg = Config::default(); // Asia/Seoul, journal day turns at 04:00
+        let at = |s: &str| parse_ts(s).unwrap();
+        // 01:30 in Seoul on the 18th is still the 17th in UTC (and in the journal).
+        let mut rec = ItemRec::blank(Kind::Page);
+        default_page_start(&mut rec, &cfg, at("2026-12-17T16:30:00Z"));
+        assert_eq!(rec.start_at.as_deref(), Some("2026-12-17T15:00:00.000Z"));
+        assert!(rec.all_day);
+        assert_eq!(rec.end_at, None);
+        assert_eq!(rec.local_date.as_deref(), Some("2026-12-18"));
+        // 23:59 in Seoul: the same day, not the next UTC one.
+        let mut rec = ItemRec::blank(Kind::Page);
+        default_page_start(&mut rec, &cfg, at("2026-12-17T14:59:00Z"));
+        assert_eq!(rec.start_at.as_deref(), Some("2026-12-16T15:00:00.000Z"));
+        assert_eq!(rec.local_date.as_deref(), Some("2026-12-17"));
+        // An end the caller gave before that day: no start that would come after it.
+        let mut rec = ItemRec::blank(Kind::Page);
+        rec.end_at = Some("2026-12-01T14:59:00.000Z".into());
+        default_page_start(&mut rec, &cfg, at("2026-12-17T16:30:00Z"));
+        assert_eq!(rec.start_at, None);
+        assert!(!rec.all_day);
     }
 }
