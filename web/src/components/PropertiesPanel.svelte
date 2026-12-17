@@ -16,6 +16,7 @@
   import TagInput from './TagInput.svelte';
   import WorkStateControl from './WorkStateControl.svelte';
   import { tr } from '../lib/i18n';
+  import { arrowInput } from '../lib/arrows';
 
   let {
     itemId,
@@ -424,6 +425,7 @@
             class="input"
             bind:value={dTitle}
             bind:this={elTitle}
+            use:arrowInput
             onblur={commitTitle}
             onkeydown={blurOnEnter}
             placeholder={tr('제목 없음')}

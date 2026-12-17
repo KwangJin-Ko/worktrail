@@ -9,6 +9,7 @@
   import { fmtTime, fromWall, toIsoUtc, toWall, wallDateStr } from '../lib/time';
   import { codeOf, codeTagOf, itemHref, ownCodePart } from '../lib/labels';
   import { emojiInput } from '../lib/emoji-input';
+  import { arrowInput } from '../lib/arrows';
   import { ownIcons } from '../lib/icons.svelte';
   import { hasTitleIcon } from '../lib/title-icons';
   import { ancestorIds, buildTree, canMove, dropZone, flattenTree, siblingsOf, subtreeIds } from '../lib/tree';
@@ -975,7 +976,7 @@
               <span class="twisty none"></span>
             {/if}
             {#if renamingId === page.id}
-              <input class="rename" use:emojiInput bind:value={renameText} onblur={commitRename} onkeydown={renameKeydown} use:focusSelect aria-label={tr('문서 이름')} />
+              <input class="rename" use:emojiInput use:arrowInput bind:value={renameText} onblur={commitRename} onkeydown={renameKeydown} use:focusSelect aria-label={tr('문서 이름')} />
             {:else}
               <a href={`/pages/${encodeURIComponent(page.id)}`} ondblclick={() => startRename(page)} title={page.title}>
                 {#if anyCode}<span class="code tree-code" title={codeOf(page)}>{shortCode(ownCodePart(codeOf(page), parentCodeOf(page)))}</span>{/if}<span class="tree-title"><TitleText text={page.title || tr('제목 없는 문서')} /></span>
@@ -1011,6 +1012,7 @@
             aria-label={tr('문서 제목')}
             bind:this={titleEl}
             use:emojiInput
+            use:arrowInput
           />
           {#if titleDrawn}<div class="title title-drawn" aria-hidden="true"><TitleText text={draftTitle} /></div>{/if}
         </div>

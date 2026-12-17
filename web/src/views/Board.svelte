@@ -6,6 +6,7 @@
   // or by Shift+arrow keys; each move is one PATCH (plus sort_key writes when cards need numbering).
   import { onMount, tick } from 'svelte';
   import { api } from '../lib/api';
+  import { arrowInput } from '../lib/arrows';
   import type { BoardData, Item, ItemInput, ItemLite, Kind, WorkState } from '../lib/types';
   import { BOARD_KIND_LABEL, KIND_LABEL, WORK_STATES, WORK_STATE_LABEL, itemHref, codeOf } from '../lib/labels';
   import { dropIndex, matchesText, neighbourState, planDrop } from '../lib/board';
@@ -652,6 +653,7 @@
                   aria-label={tr('{state} 열에 추가할 할 일 제목', { state: WORK_STATE_LABEL[st] })}
                   disabled={addBusy}
                   use:focusNow
+                  use:arrowInput
                 />
                 <div class="row">
                   <span class="faint hint">{project ? tr('프로젝트 {project} · Esc 닫기', { project }) : tr('Esc 닫기')}</span>

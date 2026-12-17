@@ -9,6 +9,7 @@
   import { bodyForDisplay, entryOutline } from '../lib/entry-summary';
   import { WORK_STATE_LABEL, originOf, codeOf } from '../lib/labels';
   import { fmtMinutes, fmtTimeRange } from '../lib/time';
+  import { arrowInput } from '../lib/arrows';
   import { toast, toastError, tz } from '../lib/stores.svelte';
   import EditorPane from './EditorPane.svelte';
   import FactsPanel from './FactsPanel.svelte';
@@ -256,6 +257,7 @@
           bind:value={draftTitle}
           bind:this={titleInput}
           onkeydown={titleKeydown}
+          use:arrowInput
           placeholder={tr('제목')}
           aria-label={tr('제목')}
         />
