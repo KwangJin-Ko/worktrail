@@ -6,6 +6,7 @@
   overflow: auto;
 }
 .ws-wysiwyg .milkdown {
+  position: relative;
   min-height: 100%;
   display: flex;
   flex-direction: column;
@@ -124,6 +125,42 @@
   text-decoration: line-through;
 }
 /* tables */
+/* The bar of a table the caret is in: rows and columns added or deleted (lib/wysiwyg/table-menu.ts). */
+.ws-table-bar {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.ws-table-bar[hidden] {
+  display: none;
+}
+.ws-table-bar button {
+  padding: 2px 7px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+.ws-table-bar button:hover:not(:disabled) {
+  background: var(--accent-soft);
+}
+.ws-table-bar button.danger:hover:not(:disabled) {
+  color: var(--fail);
+}
+.ws-table-bar button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
 .ws-prose .tableWrapper {
   margin: 0 0 10px;
   overflow-x: auto;

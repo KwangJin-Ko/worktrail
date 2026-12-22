@@ -39,6 +39,7 @@ import { isRecordCode, scrollToHeading, wikiParts } from '../heading-links';
 import { fileInfo, linkDecor, shortLinkText } from '../file-links';
 import { foldPlugin } from './fold';
 import { imageResizePlugin } from './image-resize';
+import { tableMenuPlugin } from './table-menu';
 import { arrowInputRules } from './arrows';
 import { imageWidth, joinImageAlt, splitImageAlt } from '../image-size';
 
@@ -642,6 +643,7 @@ export async function createWysiwyg(root: HTMLElement, options: WysiwygOptions):
     .use(arrowInputRules)
     .use(safeImage)
     .use($prose(() => imageResizePlugin()))
+    .use($prose(() => tableMenuPlugin()))
     .use(decoratedLink)
     .use(history)
     .use(filesPlugin)
