@@ -3,7 +3,7 @@
   import type { SearchResult } from '../lib/types';
   import { KIND_LABEL, SOURCE_LABEL, WORK_STATE_LABEL, itemHref, codeOf } from '../lib/labels';
   import { cleanSnippet, snippetToHtml } from '../lib/snippet';
-  import { fmtTimeRange } from '../lib/time';
+  import { fmtDayRange, fmtTimeRange } from '../lib/time';
   import { tz } from '../lib/stores.svelte';
   import { tr } from '../lib/i18n';
   import ProjectChip from './ProjectChip.svelte';
@@ -27,7 +27,7 @@
   </span>
   <span class="side">
     {#if item.work_state}<span class={`wstate s-${item.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[item.work_state]}</span>{/if}
-    {#if item.start_at}<span class="mono faint">{fmtTimeRange(item.start_at, item.end_at, tz())}</span>{/if}
+    {#if item.start_at}<span class="mono faint">{item.all_day ? fmtDayRange(item.start_at, item.end_at, tz()) : fmtTimeRange(item.start_at, item.end_at, tz())}</span>{/if}
     {#if item.project}<ProjectChip name={item.project} nested />{/if}
     {#if !compact}
       {#each item.tags.slice(0, 3) as t (t)}<span class="chip tag">{t}</span>{/each}

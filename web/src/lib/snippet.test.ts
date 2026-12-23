@@ -126,3 +126,16 @@ describe('cleanSnippet', () => {
     expect(cleanSnippet('a\u0003b')).toBe('a b');
   });
 });
+
+describe('entities the editor wrote', () => {
+  it('shows the character, not its code', () => {
+    expect(cleanSnippet('개요 &#x20;해당 \u0001문서\u0002 A&amp;B')).toBe('개요 해당 \u0001문서\u0002 A&B');
+  });
+  it('drops one the window cut in half and keeps an ordinary ampersand', () => {
+    expect(cleanSnippet('중요하다. &#x2…')).toBe('중요하다.…');
+    expect(cleanSnippet('AT&T')).toBe('AT&T');
+  });
+  it('cannot smuggle markup or markers in', () => {
+    expect(snippetToHtml(cleanSnippet('&lt;img src=x&gt; &#1;x&#2;'))).toBe('&lt;img src=x&gt; x');
+  });
+});

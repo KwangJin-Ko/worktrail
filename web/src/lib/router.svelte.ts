@@ -1,7 +1,7 @@
 // Minimal history router for the SPA routes named in docs/api-v1.md:
-// /login, /journal/:date?, /pages/:id?, /projects/:name?, /board, /timetable, /gantt, /search
+// / and /today, /login, /journal/:date?, /pages/:id?, /projects/:name?, /board, /timetable, /gantt, /search
 
-export type RouteName = 'login' | 'journal' | 'pages' | 'projects' | 'board' | 'timetable' | 'gantt' | 'search' | 'notfound';
+export type RouteName = 'login' | 'today' | 'journal' | 'pages' | 'projects' | 'board' | 'timetable' | 'gantt' | 'search' | 'notfound';
 
 export interface Route {
   name: RouteName;
@@ -21,11 +21,12 @@ export function parseRoute(pathname: string, search = ''): Route {
   });
   const query = new URLSearchParams(search);
   const base = { query, path: pathname };
-  if (segs.length === 0) return { name: 'journal', param: null, ...base };
+  if (segs.length === 0) return { name: 'today', param: null, ...base };
   const [head, param = null, ...rest] = segs;
   if (rest.length > 0) return { name: 'notfound', param: null, ...base };
   switch (head) {
     case 'login':
+    case 'today':
     case 'board':
     case 'timetable':
     case 'gantt':
@@ -40,12 +41,12 @@ export function parseRoute(pathname: string, search = ''): Route {
   }
 }
 
-/** Where to go after a successful login: the in-app path in ?next=, or the journal. */
+/** Where to go after a successful login: the in-app path in ?next=, or the first screen. */
 export function loginTarget(query: URLSearchParams): string {
   const next = query.get('next');
   // Only same-site paths: no scheme-relative URL, no backslash tricks, not the login page itself.
   if (next && next.startsWith('/') && !next.startsWith('//') && !next.includes('\\') && !next.startsWith('/login')) return next;
-  return '/journal';
+  return '/today';
 }
 
 const hasWindow = typeof window !== 'undefined';

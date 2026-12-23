@@ -687,9 +687,7 @@
                   <div class="top">
                     <span class={`badge kind`}>{BOARD_KIND_LABEL[c.kind]}</span>
                     {#if codeOf(c)}<span class="code">{codeOf(c)}</span>{/if}
-                    {#if c.project}<ProjectChip name={c.project} />{/if}
                     <span class="spacer"></span>
-                    {#if whenText(c)}<span class="when mono">{whenText(c)}</span>{/if}
                     <button
                       class="btn ghost icon small menu-btn"
                       aria-haspopup="menu"
@@ -705,6 +703,12 @@
                     <button class="title" onclick={() => open(c)} title={tr('속성 열기')}><TitleText text={titleOf(c)} /></button>
                   {:else}
                     <a class="title" href={itemHref(c)} draggable="false"><TitleText text={titleOf(c)} /></a>
+                  {/if}
+                  {#if c.project || whenText(c)}
+                    <div class="foot">
+                      {#if c.project}<ProjectChip name={c.project} />{/if}
+                      {#if whenText(c)}<span class="when mono">{whenText(c)}</span>{/if}
+                    </div>
                   {/if}
                   {#if c.tags.length > 0}
                     <div class="tags">
@@ -958,8 +962,16 @@
     min-height: 24px;
     min-width: 0;
   }
-  .top :global(.chip) {
+  .foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
     min-width: 0;
+  }
+  .foot :global(.chip) {
+    min-width: 0;
+    max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
     display: inline-block;

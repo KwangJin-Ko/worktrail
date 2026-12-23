@@ -9,13 +9,15 @@ All bodies are JSON (`Content-Type: application/json`), UTF-8. Timestamps are RF
 | Variable | Default | Meaning |
 |---|---|---|
 | `WORKTRAIL_BIND` | `0.0.0.0:8787` | listen address (dev phase: all interfaces, no IP restriction) |
-| `WORKTRAIL_DATA_DIR` | `./data` | holds `workspace.db` (plus its `-wal`/`-shm` files); `attachments/`, `export/`, `backups/` are reserved for later versions |
+| `WORKTRAIL_DATA_DIR` | `./data` | holds `workspace.db` (plus its `-wal`/`-shm` files); `files/` (attachments), `backups/`; `attachments/`, `export/` are reserved for later versions |
 | `WORKTRAIL_COOKIE_SECURE` | `false` | set `true` once served over HTTPS |
 | `WORKTRAIL_TZ` | `Asia/Seoul` | owner time zone for `local_date` |
 | `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | hour at which a new journal day starts |
 | `WORKTRAIL_WEB_DIR` | unset | if set, serve the SPA from this directory instead of the embedded build |
+| `WORKTRAIL_BACKUP_DIR` | `<data dir>/backups` | where backups are written |
+| `WORKTRAIL_BACKUP_KEEP` | `14` | how many daily backups are kept; `0` turns daily backups off |
 
-CLI: `worktrail serve`, `worktrail set-password [--username U]` (password from `WORKTRAIL_PASSWORD` env or prompt), `worktrail token new --name N` (prints the token once), `worktrail seed-demo` (inserts clearly marked sample data, tag `샘플`), `worktrail clear-demo`, `worktrail reindex`, `worktrail refold`, `worktrail capture list | policy <all|approved_only> | set <project> <on|off> | forget <project>` (see "Capture policy").
+CLI: `worktrail serve`, `worktrail set-password [--username U]` (password from `WORKTRAIL_PASSWORD` env or prompt), `worktrail token new --name N` (prints the token once), `worktrail backup` (one backup now, as `manual-<time>`), `worktrail seed-demo` (inserts clearly marked sample data, tag `샘플`), `worktrail clear-demo`, `worktrail reindex`, `worktrail refold`, `worktrail capture list | policy <all|approved_only> | set <project> <on|off> | forget <project>` (see "Capture policy").
 
 Sample data: `seed-demo` stamps the rows it creates in an internal column that is not part of `Item` and cannot be read or set through the API. `clear-demo` (and the clearing `seed-demo` does first) goes by that stamp only: an item of the owner's is never removed, whatever its tags. The tag `샘플` is an ordinary tag put on the sample rows for the owner to see and filter by. A sample row the owner edited after seeding is not erased: it goes to the trash, loses the stamp and is an ordinary item from then on (restorable with its revisions). An owner item filed under a sample page or task moves to the top level (`parent_id: null`) when the sample is cleared.
 
@@ -195,6 +197,22 @@ Blocks: one event each. Entries: one event per `facts.active_spans` element, or 
 ```
 
 `tasks` holds every task and, since 2026-12-11, every item of another kind that is on the status board (`work_state` set): documents and journal entries appear in the chart with their own `start_at`/`end_at`. `entries`, `actual_minutes` and `links` exist for tasks only.
+
+### Today
+
+`GET /api/v1/today` →
+
+```ts
+{ date: string;                                          // the current journal date
+  overdue: ItemLite[];                                   // pages and tasks in `planning`, `todo` or `doing` whose `end_at` is past, oldest first
+  doing: ItemLite[];                                     // the other items in `doing`: those with the nearest end first, journal entries last
+  waiting: { planning: number; todo: number };           // how many more are in these states
+  todos: { item: ItemLite;                               // pages, tasks and day notes with open check boxes; none that is `done` or `cancelled`
+           open: { line: number; depth: number; text: string }[];   // `line` is zero-based; `depth` counts the open boxes above it; `text` is Markdown
+           done: number }[] }                            // how many boxes are ticked already
+```
+
+`POST /api/v1/items/{id}/check` with `{line, text, checked}` ticks or unticks one box → `200 Item`. It is an ordinary edit (it writes a revision). When `line` no longer holds a box with that `text`, the only box with that text is taken; if there is none, or more than one, `409 conflict` with the current item.
 
 ### Status board
 

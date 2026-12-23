@@ -15,6 +15,10 @@ pub struct Config {
     pub tz: TimeZone,
     pub day_boundary_hour: i8,
     pub web_dir: Option<PathBuf>,
+    /// Where backups go; unset: `backups` in the data directory.
+    pub backup_dir: Option<PathBuf>,
+    /// How many daily backups are kept; 0 turns them off.
+    pub backup_keep: usize,
 }
 
 impl Default for Config {
@@ -27,6 +31,8 @@ impl Default for Config {
             tz: time::tz_or_utc("Asia/Seoul"),
             day_boundary_hour: 4,
             web_dir: None,
+            backup_dir: None,
+            backup_keep: 14,
         }
     }
 }
@@ -67,11 +73,22 @@ impl Config {
             }
         }
         cfg.web_dir = env_nonempty("WORKTRAIL_WEB_DIR").map(PathBuf::from);
+        cfg.backup_dir = env_nonempty("WORKTRAIL_BACKUP_DIR").map(PathBuf::from);
+        if let Some(v) = env_nonempty("WORKTRAIL_BACKUP_KEEP") {
+            match v.parse::<usize>() {
+                Ok(n) => cfg.backup_keep = n,
+                Err(_) => eprintln!("worktrail: WORKTRAIL_BACKUP_KEEP={v} must be a number; using {}", cfg.backup_keep),
+            }
+        }
         cfg
     }
 
     pub fn db_path(&self) -> PathBuf {
         self.data_dir.join("workspace.db")
+    }
+
+    pub fn backup_dir(&self) -> PathBuf {
+        self.backup_dir.clone().unwrap_or_else(|| self.data_dir.join("backups"))
     }
 
     pub fn fold_config(&self) -> FoldConfig {

@@ -158,6 +158,19 @@ export function holdsTexts(version: Pick<Version, 'title' | 'body_md'>, patch: T
   return (patch.title === undefined || sameTitle(version.title, patch.title)) && (patch.body_md === undefined || sameBody(version.body_md, patch.body_md));
 }
 
+/**
+ * Whether a save that failed with this HTTP status may be sent again unasked: the server was not
+ * reached (0), or had trouble of its own. A refusal (400, 401, 409, 413) stays one until the
+ * owner does something.
+ */
+export function saveMayRetry(status: number): boolean {
+  return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+/** Pause before the next try: 2, 4, 8, 16 seconds, then every 20. */
+export function retryDelay(failures: number): number {
+  return Math.min(20_000, 2_000 * 2 ** Math.min(failures, 4));
+}
+
 /** The part of a ProseMirror fragment that caretAfterReplace reads. */
 interface Diffable<T> {
   readonly size: number;

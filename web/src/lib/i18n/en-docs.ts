@@ -87,8 +87,8 @@ const en: Record<string, string> = {
   '순서를 바꾸지 못했습니다.': 'Could not change the order.',
   '문서 번호를 저장하지 못했습니다.': 'Could not save the document number.',
   '기간을 저장하지 못했습니다.': 'Could not save the period.',
-  '‘{name}’ 와 그 아래 문서 {n}개를 함께 삭제할까요?\n삭제 직후에는 되돌릴 수 있습니다.':
-    'Delete ‘{name}’ together with the documents under it ({n})?\nYou can undo this right after.',
+  '‘{name}’ 와 그 아래 문서 {n}개를 함께 삭제할까요?\n휴지통에서 되살릴 수 있습니다.':
+    'Delete ‘{name}’ together with the documents under it ({n})?\nYou can restore them from the trash.',
   '‘{name}’ 와 하위 문서 {n}개를 삭제했습니다.': 'Deleted ‘{name}’ and the documents under it ({n}).',
   '‘{name}’ 삭제했습니다.': 'Deleted ‘{name}’.',
   '되돌리기': 'Undo',
@@ -204,6 +204,18 @@ const en: Record<string, string> = {
   'Enter 넣기 · Tab 제목 줄 고르기 · Esc 닫기': 'Enter insert · Tab choose a heading · Esc close',
   'Enter 넣기 · Esc 닫기': 'Enter insert · Esc close',
   '↑↓ 고르기 · Enter 넣기 · Esc 닫기': '↑↓ choose · Enter insert · Esc close',
+
+  // Trash
+  '휴지통': 'Trash',
+  '휴지통이 비어 있습니다': 'The trash is empty',
+  '{time} 삭제': 'Deleted {time}',
+  '하위 문서 {n}개 포함': 'with {n} sub-documents',
+  '되살리기': 'Restore',
+  '‘{name}’ 문서를 되살렸습니다.': 'Restored ‘{name}’.',
+  '되살리지 못했습니다.': 'Could not restore it.',
+
+  // Saving again
+  '저장 실패: {error} 연결되면 자동으로 다시 저장합니다.': 'Not saved: {error} It will be saved again as soon as there is a connection.',
 
   // Folding
   '펼치기 · 전체 {n}줄': 'Unfold · {n} lines in all',

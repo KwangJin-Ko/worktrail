@@ -835,9 +835,11 @@ kbd {
   color: var(--fail);
   border-bottom-color: var(--fail);
 }
+/* A link this screen cannot open (a file on the PC the session ran on): plain text, not struck
+   through, which would read as "deleted". Its target is in the tooltip. */
 .md a:not([href]) {
-  color: var(--text-3);
-  text-decoration: line-through;
+  color: inherit;
+  text-decoration: none;
 }
 
 /* ---- dialogs ---- */

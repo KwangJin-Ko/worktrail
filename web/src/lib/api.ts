@@ -1,7 +1,7 @@
 // The one fetch wrapper for /api/v1 plus typed endpoint functions.
 import type {
   ApiErrorBody, BoardData, GanttData, Item, ItemDetail, ItemInput, ItemLite, JournalDay, JournalDaySummary, Kind, Link, Me,
-  Project, ProjectDetail, Revision, SearchParams, SearchResponse, Tag, TimelineEvent, WorkState,
+  Project, ProjectDetail, Revision, SearchParams, SearchResponse, Tag, TimelineEvent, WorkState, TodayData,
 } from './types';
 import { tr } from './i18n';
 
@@ -221,6 +221,10 @@ export const api = {
   /** done_days cuts the done/cancelled columns to the last N days (0 = everything). */
   board: (query: { project?: string; tag?: string; kind?: Kind | ''; done_days?: number } = {}, signal?: AbortSignal) =>
     request<BoardData>('GET', '/board', { query: { ...query }, signal }),
+  today: () => request<TodayData>('GET', '/today'),
+  /** Tick or untick one check box of a document; a conflict when it is not there any more. */
+  checkItem: (id: string, box: { line: number; text: string; checked: boolean }) =>
+    request<Item>('POST', `/items/${encodeURIComponent(id)}/check`, { body: box }),
   gantt: (project?: string) => request<GanttData>('GET', '/gantt', { query: { project } }),
   search: (params: SearchParams, signal?: AbortSignal) =>
     request<SearchResponse>('GET', '/search', { query: { ...params }, signal }),

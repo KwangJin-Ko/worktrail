@@ -11,8 +11,11 @@
 
   const LIMIT = 8;
   const JUMPS = [
+    { label: tr('오늘'), href: '/today' },
     { label: tr('오늘 일지'), href: '/journal' },
+    { label: isKorean ? '프로젝트' : 'Projects', href: '/projects' },
     { label: isKorean ? '문서' : 'Documents', href: '/pages' },
+    { label: tr('보드'), href: '/board' },
     { label: tr('타임테이블'), href: '/timetable' },
     { label: tr('간트'), href: '/gantt' },
     { label: tr('검색 화면 (필터)'), href: '/search' },

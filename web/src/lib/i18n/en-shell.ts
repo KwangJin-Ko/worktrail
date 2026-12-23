@@ -35,7 +35,7 @@ const en: Record<string, string> = {
   '{n}일차': 'Day {n}',
   '{app} 여는 중…': 'Opening {app}…',
   '없는 주소입니다': 'No such address',
-  '일지로 가기': 'Go to the journal',
+  '오늘 화면으로 가기': 'Go to today',
   '화면을 불러오지 못했습니다': 'Could not load this view',
   '화면 불러오는 중…': 'Loading view…',
   '계정은 서버에서 {cmd} 로 만듭니다.': 'Create the account on the server with {cmd}.',
@@ -53,7 +53,7 @@ const en: Record<string, string> = {
   '밝게': 'Light',
   '어둡게': 'Dark',
   '주 메뉴': 'Main menu',
-  '{app} 일지로': '{app}: go to the journal',
+  '{app} 오늘 화면으로': '{app}: go to today',
   '어디서나 검색': 'Search from anywhere',
   '빠른 검색': 'Find',
   '화면 테마': 'Theme',
@@ -190,5 +190,27 @@ const en: Record<string, string> = {
   '세션 {n}': 'Sessions {n}',
   '접기': 'Collapse',
   '{n}개 더 보기': 'Show {n} more',
+
+  // Today
+  '기한 지남': 'Overdue',
+  '기한 바꾸기': 'Change the deadline',
+  '{n}일 지남': '{n} days over',
+  '오늘 지남': 'Ended today',
+  '오늘까지': 'Due today',
+  '{n}일 남음': '{n} days left',
+  '대기 {todo} · 기획 {planning}': 'Waiting {todo} · Planning {planning}',
+  '오늘 화면을 불러오지 못했습니다': 'Could not load today',
+  '진행 중인 일이 없습니다. 문서나 일지의 진행 상태를 ‘진행 중’으로 바꾸면 여기에 나옵니다.':
+    'Nothing is in progress. Set the state of a document or an entry to ‘In progress’ and it appears here.',
+  '문서 속 할 일': 'To do in documents',
+  '남은 할 일이 없습니다. 문서에 [ ] 를 쓰면 체크박스가 되고, 끝내지 않은 것이 여기에 모입니다.':
+    'Nothing left to do. Type [ ] in a document to make a check box; the open ones are gathered here.',
+  '지난 일지 · {date}': 'Last journal · {date}',
+  '오늘 기록은 아직 없습니다.': 'Nothing recorded today yet.',
+  '그 할 일이 문서에서 바뀌었습니다. 목록을 새로 불러왔습니다.': 'That item was changed in the document. The list was reloaded.',
+  '체크를 저장하지 못했습니다.': 'Could not save the check.',
+  '‘{name}’: {state}': '‘{name}’: {state}',
+  '‘{name}’ 을(를) 보드에서 내렸습니다.': 'Took ‘{name}’ off the board.',
+  '쓰기': 'Write',
 };
 export default en;

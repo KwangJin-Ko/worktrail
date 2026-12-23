@@ -1,6 +1,7 @@
 <script lang="ts" module>
   // 16px stroke icons, drawn inline so nothing is fetched from outside.
   const PATHS = {
+    today: 'M2.5 8.5l2 2 3-4M9.5 5h4.5M9.5 9h4.5M2.5 13h11.5M2.5 2.5h3',
     journal: 'M3.5 2.5h8a1 1 0 0 1 1 1v10h-8a1 1 0 0 1-1-1zM3.5 12.5a1 1 0 0 1 1-1h8M6 5.5h4M6 8h3',
     pages: 'M4 1.5h5l3 3v10H4zM9 1.5v3h3M6 8h4M6 10.5h4',
     timetable: 'M2 3.5h12v10H2zM2 6.5h12M6 6.5v7M4.5 1.5v2M11.5 1.5v2M8 9h4v2.5H8z',

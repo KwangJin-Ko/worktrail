@@ -3987,3 +3987,55 @@ async fn the_gantt_also_lists_what_is_on_the_board() {
     assert_eq!(p["start_at"], "2026-12-01T00:00:00.000Z");
     assert!(p["code"].is_string() || p["code"].is_null());
 }
+
+#[tokio::test]
+async fn today_gathers_deadlines_work_under_way_and_open_boxes() {
+    let t = TestApp::new().await;
+    let past = fmt_ts(now_ms() - 3 * 86_400_000);
+    let later = fmt_ts(now_ms() + 3 * 86_400_000);
+    let mk = |title: &'static str, extra: Value| {
+        let t = &t;
+        async move {
+            let mut body = json!({"kind": "page", "title": title, "start_at": fmt_ts(now_ms() - 9 * 86_400_000)});
+            for (k, v) in extra.as_object().unwrap() {
+                body[k] = v.clone();
+            }
+            id_of(&t.create(body).await)
+        }
+    };
+    mk("늦은 기획", json!({"work_state": "planning", "end_at": past})).await;
+    mk("끝낸 일", json!({"work_state": "done", "end_at": past, "body_md": "- [ ] 끝낸 문서의 것"})).await;
+    mk("상태 없는 지난 문서", json!({"end_at": past})).await;
+    mk("기한 없는 일", json!({"work_state": "doing"})).await;
+    mk("기한 있는 일", json!({"work_state": "doing", "end_at": later})).await;
+    t.create(json!({"kind": "entry", "title": "진행 중인 기록", "work_state": "doing", "start_at": past, "end_at": past})).await;
+    mk("대기", json!({"work_state": "todo"})).await;
+    let list = mk("목록", json!({"body_md": "글\n\n- [ ] 하나\n  - [ ] 둘\n- [x] 셋"})).await;
+
+    let titles = |v: &Value| -> Vec<String> { v.as_array().unwrap().iter().map(|i| i["title"].as_str().unwrap().to_string()).collect() };
+    let r = t.get("/api/v1/today").await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(titles(&r.body["overdue"]), ["늦은 기획"]);
+    assert_eq!(titles(&r.body["doing"]), ["기한 있는 일", "기한 없는 일", "진행 중인 기록"]);
+    assert_eq!(r.body["waiting"], json!({"planning": 0, "todo": 1}));
+    let todos = r.body["todos"].as_array().unwrap();
+    assert_eq!(todos.len(), 1, "{todos:?}");
+    assert_eq!(todos[0]["item"]["id"], json!(list));
+    assert!(todos[0]["item"].get("body_md").is_none());
+    assert_eq!(todos[0]["done"], json!(1));
+    assert_eq!(todos[0]["open"], json!([{"line": 2, "depth": 0, "text": "하나"}, {"line": 3, "depth": 1, "text": "둘"}]));
+
+    // Ticking is an edit with a revision, and can be taken back.
+    let path = format!("/api/v1/items/{list}/check");
+    let r = t.post(&path, json!({"line": 3, "text": "둘", "checked": true})).await;
+    assert_eq!(r.status, StatusCode::OK, "{}", r.text);
+    assert_eq!(r.body["body_md"], json!("글\n\n- [ ] 하나\n  - [x] 둘\n- [x] 셋"));
+    let revs = t.get(&format!("/api/v1/items/{list}/revisions")).await;
+    assert_eq!(revs.body["revisions"].as_array().unwrap().len(), 1);
+    let r = t.post(&path, json!({"line": 3, "text": "둘", "checked": false})).await;
+    assert_eq!(r.body["body_md"], json!("글\n\n- [ ] 하나\n  - [ ] 둘\n- [x] 셋"));
+    // A box that is not there any more is a conflict, never a guess.
+    let r = t.post(&path, json!({"line": 3, "text": "다른 글", "checked": true})).await;
+    assert_eq!(r.status, StatusCode::CONFLICT);
+    assert_eq!(t.post("/api/v1/items/01NOPE/check", json!({"line": 0, "text": "x", "checked": true})).await.status, StatusCode::NOT_FOUND);
+}

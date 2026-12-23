@@ -59,10 +59,14 @@ target/release/worktrail serve                     # listens on 0.0.0.0:8787
 | `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | hour at which a day starts; work before it belongs to the day before |
 | `WORKTRAIL_COOKIE_SECURE` | `false` | set to `true` when served over HTTPS |
 | `WORKTRAIL_WEB_DIR` | none | serve the UI from this folder instead of the embedded one |
+| `WORKTRAIL_BACKUP_DIR` | `backups/` in the data folder | where backups go; name another disk to survive a disk failure |
+| `WORKTRAIL_BACKUP_KEEP` | `14` | daily backups to keep; `0` turns them off |
 | `WORKTRAIL_MAX_UPLOAD_MB` | `2048` | largest attachment |
 | `WORKTRAIL_SOFFICE` | none | LibreOffice binary for office document previews (not needed when it is on the PATH) |
 
-A systemd unit to keep it running:
+To keep it running on your own Linux PC, run `scripts/install-service.sh`: it starts with the PC and is restarted if it stops (no sudo needed).
+
+A systemd unit for a server account:
 
 ```ini
 # /etc/systemd/system/worktrail.service
@@ -272,13 +276,15 @@ scripts/build-windows-app.sh --publish "what changed"   # cross-builds on Linux,
 ## 6. Backup and maintenance commands
 
 - All data is inside `WORKTRAIL_DATA_DIR`: `workspace.db` (documents and records), `files/` (attachments), `app/` (Windows app), `app-signing.key` (key that signs app updates).
-- **Backup**: stop the server and copy the whole data folder. Do it before replacing the binary, too (schema changes are applied at start).
-- **Restore**: stop the server, put the copied folder back, start again.
+- **Daily backup**: the server writes one a day to `backups/<date>/` (`workspace.db`, `files/`, `app-signing.key`) and keeps the last 14. They are on the same disk: to survive a disk failure, name another one with `WORKTRAIL_BACKUP_DIR` or copy this folder elsewhere. One right now: `worktrail backup`.
+- **Whole-folder backup**: stop the server and copy the whole data folder. Do it before replacing the binary, too (schema changes are applied at start).
+- **Restore**: stop the server, delete `workspace.db-wal` and `workspace.db-shm` in the data folder, put the contents of the backup back in place, start again.
 - Without `app-signing.key` installed apps refuse later updates (the app has to be downloaded once more).
 
 | Command | What it does |
 | --- | --- |
 | `serve` | run the server |
+| `backup` | make one backup now (the server may be running) |
 | `set-password [--username name]` | set the password (ends every login) |
 | `token new --name name` | make an API token |
 | `token list`, `token remove --id N` | list the tokens, remove one |

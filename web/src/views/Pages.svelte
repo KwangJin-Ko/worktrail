@@ -14,7 +14,7 @@
   import { hasTitleIcon } from '../lib/title-icons';
   import { ancestorIds, buildTree, canMove, dropZone, flattenTree, siblingsOf, subtreeIds } from '../lib/tree';
   import { planDrop } from '../lib/board';
-  import { holdsTexts, leaveSaveBase, pendingText, repeatOnConflict, sameTitle, stampFollows, takeOver, textsMatch, type TakeOver, type TextPatch, type Texts } from '../lib/doc-sync';
+  import { holdsTexts, leaveSaveBase, pendingText, repeatOnConflict, retryDelay, sameTitle, saveMayRetry, stampFollows, takeOver, textsMatch, type TakeOver, type TextPatch, type Texts } from '../lib/doc-sync';
   import { scrollToHeading } from '../lib/heading-links';
   import { navigate, router } from '../lib/router.svelte';
   import { toast, toastError, tz } from '../lib/stores.svelte';
@@ -23,6 +23,7 @@
   import PropertiesPanel from '../components/PropertiesPanel.svelte';
   import WorkStateControl from '../components/WorkStateControl.svelte';
   import RevisionsDialog from '../components/RevisionsDialog.svelte';
+  import TrashDialog from '../components/TrashDialog.svelte';
   import StateBox from '../components/StateBox.svelte';
   import TagInput from '../components/TagInput.svelte';
 
@@ -42,6 +43,7 @@
   let dropTarget = $state<string | null | undefined>(undefined); // undefined = none, null = root
   let dropWhere = $state<'before' | 'after' | 'inside'>('inside');
   let showHistory = $state(false);
+  let showTrash = $state(false);
   let creating = $state(false);
   let focusTitleFor = $state<string | null>(null);
 
@@ -69,6 +71,11 @@
   let conflict = $state<Item | null>(null);
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let inFlight = false;
+  // A save the server never got (connection gone, server restarting) is sent again on its own.
+  let failures = 0;
+  let retrying = $state(false);
+  /** The copy kept when a save failed, so that closing the tab meanwhile loses nothing. */
+  let failedCopy: string | undefined;
   // Every opening of a page is a visit. A save belongs to the visit it was sent from: when the
   // page was left and opened again before the answer, the drafts and bases are those of the new
   // visit, and the answer is a version of the server like any other.
@@ -260,6 +267,7 @@
       if (!loaded || editId === id) return;
       flush();
       visit += 1;
+      savesAgain();
       const page = pages?.find((p) => p.id === id) ?? null;
       editId = page ? page.id : null;
       draftTitle = page?.title ?? '';
@@ -413,6 +421,8 @@
       return await api.patchItem(id, patch, stamp);
     } catch (e) {
       const cur = e instanceof ApiError && e.code === 'conflict' ? e.current : undefined;
+      // An earlier try did arrive and only its answer was lost: the text is there already.
+      if (cur && holdsTexts(cur, patch)) return cur;
       if (cur && repeatOnConflict(patch, cur, base)) return await api.patchItem(id, patch, cur.updated_at);
       throw e;
     }
@@ -494,6 +504,9 @@
     const patch = pendingPatch();
     if (!patch) {
       if (saveState !== 'conflict') saveState = 'saved';
+      // Typed back to what the server has: the copy of the failed save is of no use any more.
+      if (failedCopy) clearStashOf(id, failedCopy);
+      savesAgain();
       return;
     }
     inFlight = true;
@@ -510,6 +523,7 @@
     try {
       const updated = forced ? await api.patchItem(id, patch, on) : await patchText(id, patch, on, bases());
       saved = updated;
+      if (editId === id) savesAgain();
       replacePage(updated);
       clearStashOf(id, keptAt);
       if (editId === id && visit !== during) {
@@ -556,11 +570,25 @@
       } else {
         saveState = 'error';
         saveError = errorText(e);
+        // (a copy that is being offered back is not written over)
+        if (!recovered) failedCopy = stashDraft(id, pendingPatch() ?? patch);
+        retrying = saveMayRetry(e instanceof ApiError ? e.status : 0);
+        if (retrying) saveTimer = setTimeout(() => void save(), retryDelay(failures++));
       }
     } finally {
       inFlight = false;
       done({ id, visit: during, patch, on, saved });
     }
+  }
+
+  function savesAgain(): void {
+    failures = 0;
+    retrying = false;
+    failedCopy = undefined;
+  }
+  /** The connection is back: do not wait for the next try. */
+  function ononline(): void {
+    if (saveState === 'error') void save();
   }
 
   /**
@@ -818,7 +846,7 @@
     const gone = subtreeIds(pages, page.id);
     const below = gone.size - 1;
     const name = page.title || tr('제목 없는 문서');
-    if (below > 0 && !confirm(tr('‘{name}’ 와 그 아래 문서 {n}개를 함께 삭제할까요?\n삭제 직후에는 되돌릴 수 있습니다.', { name, n: below }))) return;
+    if (below > 0 && !confirm(tr('‘{name}’ 와 그 아래 문서 {n}개를 함께 삭제할까요?\n휴지통에서 되살릴 수 있습니다.', { name, n: below }))) return;
     try {
       if (editId && gone.has(editId)) {
         clearTimeout(saveTimer);
@@ -877,6 +905,19 @@
     node.focus();
     node.select();
   }
+  /** Enter in the title goes on to the body, also when the editor is still loading. */
+  function titleKeydown(e: KeyboardEvent): void {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
+    e.preventDefault();
+    let tries = 0;
+    const go = (): void => {
+      if (document.activeElement !== titleEl) return;
+      const body = docEl?.querySelector<HTMLElement>('.ProseMirror, .cm-content, textarea');
+      if (body) body.focus();
+      else if (++tries < 30) setTimeout(go, 100);
+    };
+    go();
+  }
   // A page that was just created opens with its title selected, ready to be typed over.
   $effect(() => {
     if (focusTitleFor && focusTitleFor === editId && titleEl) {
@@ -887,7 +928,7 @@
   });
 </script>
 
-<svelte:window {onkeydown} {onbeforeunload} />
+<svelte:window {onkeydown} {onbeforeunload} {ononline} />
 
 <div class="pages">
   <aside class="tree" aria-label={tr('문서 목록')}>
@@ -992,6 +1033,9 @@
       </ul>
       <p class="tree-hint faint">{tr('끌어서 문서 위에 놓으면 그 아래로 들어가고, 문서 사이에 놓으면 순서가 바뀝니다. 빈 곳에 놓으면 최상위로 갑니다.')}</p>
     {/if}
+    {#if pages !== null}
+      <button class="trash-open" onclick={() => (showTrash = true)}><Icon name="trash" size={13} />{tr('휴지통')}</button>
+    {/if}
   </aside>
 
   <section class="doc" oncompositionstart={(e) => (composingIn = e.target)} oncompositionend={() => (composingIn = null)}>
@@ -1006,6 +1050,7 @@
             class="title"
             bind:value={draftTitle}
             oninput={onEdit}
+            onkeydown={titleKeydown}
             onfocus={() => (titleFocused = true)}
             onblur={() => (titleFocused = false)}
             placeholder={tr('제목 없는 문서')}
@@ -1096,7 +1141,7 @@
             {:else if saveState === 'dirty'}
               {tr('변경됨 · 곧 저장')}
             {:else if saveState === 'error'}
-              {tr('저장 실패: {error}', { error: saveError })}
+              {retrying ? tr('저장 실패: {error} 연결되면 자동으로 다시 저장합니다.', { error: saveError }) : tr('저장 실패: {error}', { error: saveError })}
               <button class="btn small" onclick={() => save()}>{tr('다시 시도')}</button>
             {:else if saveState === 'conflict'}
               {tr('충돌')}
@@ -1192,6 +1237,16 @@
   {/if}
 </div>
 
+
+{#if showTrash}
+  <TrashDialog
+    onclose={() => (showTrash = false)}
+    onrestored={(item) => {
+      // Sub-documents come back with it, and only the list knows them.
+      void load().then(() => navigate(`/pages/${encodeURIComponent(item.id)}`));
+    }}
+  />
+{/if}
 
 {#if showHistory && current}
   <RevisionsDialog
@@ -1361,6 +1416,23 @@
     border-radius: 3px;
     background: var(--surface);
     font-size: 13.5px;
+  }
+  .trash-open {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-2);
+    font-size: 12.5px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .trash-open:hover {
+    background: var(--surface-2);
+    color: var(--text);
   }
   .tree-hint {
     padding: 8px 14px 10px;

@@ -10,6 +10,7 @@
   // The section names are plural in English ("Projects", "Documents") while the same Korean word is
   // also a singular field or kind label elsewhere, so these three are chosen here.
   const items: { name: RouteName; href: string; label: string; icon: IconName }[] = [
+    { name: 'today', href: '/today', label: tr('오늘'), icon: 'today' },
     { name: 'journal', href: '/journal', label: isKorean ? '일지' : 'Journal', icon: 'journal' },
     { name: 'projects', href: '/projects', label: isKorean ? '프로젝트' : 'Projects', icon: 'folder' },
     { name: 'pages', href: '/pages', label: isKorean ? '문서' : 'Documents', icon: 'pages' },
@@ -40,7 +41,7 @@
 </script>
 
 <nav class="rail" aria-label={tr('주 메뉴')}>
-  <a class="brand" href="/journal" aria-label={tr('{app} 일지로', { app: APP_NAME })}>
+  <a class="brand" href="/today" aria-label={tr('{app} 오늘 화면으로', { app: APP_NAME })}>
     <span class="word">{APP_NAME}</span>
   </a>
 

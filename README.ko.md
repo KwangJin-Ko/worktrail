@@ -58,10 +58,14 @@ target/release/worktrail serve                     # 0.0.0.0:8787 에서 듣습�
 | `WORKTRAIL_DAY_BOUNDARY_HOUR` | `4` | 하루가 바뀌는 시각. 그 전의 작업은 전날 일지에 들어갑니다 |
 | `WORKTRAIL_COOKIE_SECURE` | `false` | HTTPS로 서비스할 때 `true` |
 | `WORKTRAIL_WEB_DIR` | 없음 | 실행 파일에 품은 화면 대신 이 폴더의 화면을 씁니다 |
+| `WORKTRAIL_BACKUP_DIR` | 데이터 폴더의 `backups/` | 백업을 둘 곳. 다른 디스크를 지정하면 디스크 고장에도 남습니다 |
+| `WORKTRAIL_BACKUP_KEEP` | `14` | 남겨 둘 하루 백업 수. `0` 이면 하지 않습니다 |
 | `WORKTRAIL_MAX_UPLOAD_MB` | `2048` | 첨부 파일 하나의 최대 크기 |
 | `WORKTRAIL_SOFFICE` | 없음 | 오피스 문서 미리보기에 쓸 LibreOffice 실행 파일 (PATH에 있으면 생략) |
 
-systemd로 계속 켜 두는 예:
+내 리눅스 PC에서 켜 두려면 `scripts/install-service.sh` 를 실행합니다. PC를 켜면 자동으로 시작하고, 멈추면 다시 켜집니다(sudo 불필요).
+
+서버용 계정으로 켜 두는 systemd 예:
 
 ```ini
 # /etc/systemd/system/worktrail.service
@@ -264,13 +268,15 @@ scripts/build-windows-app.sh --publish "바뀐 점"     # Linux에서 교차 빌
 ## 6. 백업과 관리 명령
 
 - 모든 데이터는 `WORKTRAIL_DATA_DIR` 안에 있습니다: `workspace.db`(문서와 기록), `files/`(첨부), `app/`(윈도우 앱), `app-signing.key`(앱 업데이트 서명 키).
-- **백업**: 서버를 끈 뒤 데이터 폴더를 통째로 복사합니다. 새 실행 파일로 바꾸기 전에도 백업해 두세요(데이터베이스 구조 변경은 시작할 때 자동으로 적용됩니다).
-- **복구**: 서버를 끄고 백업한 폴더를 제자리에 되돌린 뒤 다시 켭니다.
+- **자동 백업**: 서버가 하루에 하나씩 `backups/<날짜>/` 에 `workspace.db`, `files/`, `app-signing.key` 를 담고 최근 14일치를 남깁니다. 같은 디스크에 있으므로 디스크 고장까지 대비하려면 `WORKTRAIL_BACKUP_DIR` 로 다른 디스크를 지정하거나 이 폴더를 따로 복사해 두세요. 그 자리에서 하나 만들기: `worktrail backup`.
+- **통째로 백업**: 서버를 끈 뒤 데이터 폴더를 통째로 복사합니다. 새 실행 파일로 바꾸기 전에도 백업해 두세요(데이터베이스 구조 변경은 시작할 때 자동으로 적용됩니다).
+- **복구**: 서버를 끄고, 데이터 폴더의 `workspace.db-wal` 과 `workspace.db-shm` 을 지운 다음, 백업에 든 것을 제자리에 되돌리고 다시 켭니다.
 - `app-signing.key` 를 잃으면 설치된 앱이 이후 업데이트를 거부합니다(앱을 한 번 다시 받아야 합니다).
 
 | 명령 | 하는 일 |
 | --- | --- |
 | `serve` | 서버 실행 |
+| `backup` | 지금 백업 하나 만들기 (서버가 켜져 있어도 됩니다) |
 | `set-password [--username 이름]` | 비밀번호 정하기 (기존 로그인은 모두 풀립니다) |
 | `token new --name 이름` | API 토큰 만들기 |
 | `token list`, `token remove --id 번호` | 토큰 목록 보기, 토큰 지우기 |

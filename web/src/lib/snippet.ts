@@ -162,6 +162,15 @@ export function cleanSnippet(snippet: string, title = ''): string {
     return m.index > 0 && isDigit(before) && isDigit(after) ? null : [m[1].trim(), SEP];
   });
 
+  // characters the editor wrote as entities ('&#x20;' keeps a space at the end of a line); a
+  // window that cut one in half leaves nothing of it
+  f = rewrite(f, /&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|(amp|lt|gt|quot|nbsp));/dgi, (m) => {
+    if (m[3]) return [{ amp: '&', lt: '<', gt: '>', quot: '"', nbsp: ' ' }[m[3].toLowerCase()] ?? ''];
+    const code = m[1] ? parseInt(m[1], 16) : Number(m[2]);
+    return [code < 32 || code === 127 || code > 0x10ffff ? ' ' : String.fromCodePoint(code)];
+  });
+  f = rewrite(f, /&#(?:x[0-9a-f]{0,6}|\d{0,7})(…?)$/dgi, (m) => [group(m, 1)]);
+
   // one space between words, one ' · ' between sections, none at the ends (an ellipsis stays)
   f = rewrite(f, /\s+/dg, (m) => (m[0] === ' ' ? null : [' ']));
   f = rewrite(f, /^(…?)[ \u0003]+/dg, (m) => [group(m, 1)]);

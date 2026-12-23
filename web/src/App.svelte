@@ -10,12 +10,13 @@
   import Toasts from './components/Toasts.svelte';
   import FilePreview from './components/FilePreview.svelte';
   import AppDownload from './components/AppDownload.svelte';
-  import Journal from './views/Journal.svelte';
+  import Today from './views/Today.svelte';
   import Login from './views/Login.svelte';
 
-  // Everything except the first screen (journal) and login is loaded on demand,
+  // Everything except the first screen (today) and login is loaded on demand,
   // so the editor, the Gantt and the calendar never weigh on the first paint.
   const lazyViews: Partial<Record<RouteName, () => Promise<{ default: Component }>>> = {
+    journal: () => import('./views/Journal.svelte'),
     pages: () => import('./views/Pages.svelte'),
     projects: () => import('./views/Projects.svelte'),
     board: () => import('./views/Board.svelte'),
@@ -53,7 +54,7 @@
   $effect(() => {
     if (session.status === 'anon' && route.name !== 'login') {
       const here = location.pathname + location.search;
-      navigate(here === '/' || here === '/journal' ? '/login' : `/login?next=${encodeURIComponent(here)}`, { replace: true });
+      navigate(here === '/' || here === '/today' ? '/login' : `/login?next=${encodeURIComponent(here)}`, { replace: true });
     } else if (session.status === 'authed' && route.name === 'login') {
       navigate(loginTarget(route.query), { replace: true });
     }
@@ -97,12 +98,12 @@
   <div class="app">
     <NavRail />
     <main>
-      {#if route.name === 'journal'}
-        <Journal />
+      {#if route.name === 'today'}
+        <Today />
       {:else if route.name === 'notfound'}
         <StateBox kind="empty" title={tr('없는 주소입니다')}>
           <span class="mono">{route.path}</span>
-          <a class="btn" href="/journal">{tr('일지로 가기')}</a>
+          <a class="btn" href="/today">{tr('오늘 화면으로 가기')}</a>
         </StateBox>
       {:else if loaded[route.name]}
         {@const View = loaded[route.name]}

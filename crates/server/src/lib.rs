@@ -2,6 +2,7 @@
 
 pub mod app_updates;
 pub mod auth;
+pub mod backup;
 pub mod board;
 pub mod capture_policy;
 pub mod config;
@@ -22,6 +23,7 @@ pub mod router;
 pub mod search;
 pub mod session_narrative;
 pub mod static_files;
+pub mod today;
 pub mod transcript_import;
 pub mod transcript_parse;
 pub mod workspace_tools;

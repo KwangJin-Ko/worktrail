@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ancestorIds, buildTree, canMove, flattenTree, subtreeIds, type TreeSource } from './tree';
+import { ancestorIds, buildTree, canMove, flattenTree, subtreeIds, trashRows, type TreeSource } from './tree';
 
 const item = (id: string, parent_id: string | null, sort_key: number | null = null, created_at = id): TreeSource => ({
   id, parent_id, title: id, sort_key, created_at,
@@ -57,5 +57,21 @@ describe('ordering siblings', () => {
     expect(dropZone(100, 28, 103)).toBe('before');
     expect(dropZone(100, 28, 114)).toBe('inside');
     expect(dropZone(100, 28, 126)).toBe('after');
+  });
+});
+
+describe('trashRows', () => {
+  const gone = (id: string, parent_id: string | null, deleted_at: string | null) => ({ ...item(id, parent_id), deleted_at });
+  it('shows one row per deletion, newest first, with what comes back with it', () => {
+    const rows = trashRows([
+      gone('live', null, null),
+      gone('a', 'live', '2026-12-01T00:00:00.000Z'),
+      gone('a1', 'a', '2026-12-01T00:00:00.000Z'),
+      gone('a1x', 'a1', '2026-12-01T00:00:00.000Z'),
+      // deleted on its own before its parent went: a row of its own
+      gone('a2', 'a', '2026-11-30T00:00:00.000Z'),
+      gone('b', null, '2026-12-02T00:00:00.000Z'),
+    ]);
+    expect(rows.map((r) => [r.item.id, r.below])).toEqual([['b', 0], ['a', 2], ['a2', 0]]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addDays, addMonths, editedLocalInput, floatingToInstant, fmtDateLong, fmtMinutes, fmtTime, fmtTimeRange, fromLocalInput, fromWall,
+  addDays, addMonths, daysUntil, editedLocalInput, floatingToInstant, fmtDateLong, fmtDayRange, fmtMinutes, fmtTime, fmtTimeRange, fromLocalInput, fromWall,
   instantToFloating, isDateStr, journalDateOf, monthRange, toIsoUtc, toLocalInput, toWall, zoneOffsetMinutes,
 } from './time';
 
@@ -98,5 +98,24 @@ describe('editedLocalInput', () => {
     expect(editedLocalInput('', iso, SEOUL)).toBeNull();
     expect(editedLocalInput('', null, SEOUL)).toBeUndefined();
     expect(editedLocalInput('2026-12-09T09:00', null, SEOUL)).toBe('2026-12-09T00:00:00Z');
+  });
+});
+
+describe('fmtDayRange', () => {
+  it('gives days, not the 00:00–23:59 of a whole day', () => {
+    expect(fmtDayRange('2026-12-21T15:00:00Z', '2026-12-31T14:59:00Z', SEOUL)).toBe('12/22–12/31');
+    expect(fmtDayRange('2026-12-21T15:00:00Z', '2026-12-22T14:59:00Z', SEOUL)).toBe('12/22');
+    expect(fmtDayRange('2026-12-21T15:00:00Z', null, SEOUL)).toBe('12/22');
+    expect(fmtDayRange(null, null, SEOUL)).toBe('');
+  });
+});
+
+describe('daysUntil', () => {
+  it('counts calendar days in the zone, not hours', () => {
+    const now = Date.parse('2026-12-23T14:30:00Z'); // 23:30 in Seoul
+    expect(daysUntil('2026-12-23T14:59:00Z', now, SEOUL)).toBe(0);
+    expect(daysUntil('2026-12-23T15:10:00Z', now, SEOUL)).toBe(1);
+    expect(daysUntil('2026-12-17T14:59:00Z', now, SEOUL)).toBe(-6);
+    expect(daysUntil('2027-01-01T00:00:00Z', now, SEOUL)).toBe(9);
   });
 });

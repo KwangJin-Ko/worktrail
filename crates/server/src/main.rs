@@ -5,7 +5,7 @@ use std::process::ExitCode;
 use workspace_server::config::Config;
 use workspace_server::db::Db;
 use workspace_server::router::{AppState, serve};
-use workspace_server::{app_updates, auth, capture_policy, demo_data, reindex};
+use workspace_server::{app_updates, auth, backup, capture_policy, demo_data, reindex};
 
 #[derive(Parser)]
 #[command(name = "worktrail", version, about = "개인용 노트·업무관리 + Claude Code 자동 업무일지 서버")]
@@ -29,6 +29,8 @@ enum Command {
         #[command(subcommand)]
         command: TokenCommand,
     },
+    /// 지금 백업을 하나 만든다 (서버를 끄지 않아도 된다. 날마다 하는 백업은 서버가 스스로 한다)
+    Backup,
     /// 샘플 데이터(태그 "샘플")를 넣는다. 기존 샘플은 먼저 지운다
     SeedDemo,
     /// seed-demo 가 넣은 샘플만 지운다 (직접 만든 항목은 태그가 "샘플" 이어도 지우지 않는다)
@@ -227,6 +229,11 @@ async fn run(cli: Cli) -> Result<(), String> {
             Some(name) => println!("토큰 {id} ('{name}') 을(를) 지웠습니다."),
             None => return Err(format!("번호 {id} 인 토큰이 없습니다. 번호는 worktrail token list 로 봅니다.")),
         },
+        Command::Backup => {
+            let now = jiff::Timestamp::now().to_zoned_datetime(cfg.tz.clone()).datetime();
+            let made = backup::write(&db, &cfg, &format!("manual-{}", now.strftime("%Y-%m-%d-%H%M%S"))).await?;
+            println!("백업했습니다: {}", made.display());
+        }
         Command::SeedDemo => {
             let report = demo_data::seed_demo(&db, &cfg).await.map_err(|e| format!("{e:?}"))?;
             println!(

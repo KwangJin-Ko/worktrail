@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Schema, type Node as ProseNode } from '@milkdown/kit/prose/model';
-import { caretAfterReplace, holdsTexts, leaveSaveBase, pendingText, repeatOnConflict, sameTitle, stampFollows, takeOver, textsMatch, type Texts, type Version } from './doc-sync';
+import { caretAfterReplace, holdsTexts, leaveSaveBase, pendingText, repeatOnConflict, retryDelay, sameTitle, saveMayRetry, stampFollows, takeOver, textsMatch, type Texts, type Version } from './doc-sync';
 
 // One document in three states: as the drafts know it, with another field changed elsewhere, and
 // with its second paragraph rewritten elsewhere (Claude's doc_edit).
@@ -275,5 +275,15 @@ describe('caretAfterReplace: the caret stays at its text when the document is re
   });
   it('does not move in an unchanged document', () => {
     expect(caretAfterReplace(before.content, doc('하나 문단', '둘 문단', '셋 문단').content, at(before, 1, 3))).toBe(at(before, 1, 3));
+  });
+});
+
+describe('a save that failed', () => {
+  it('is sent again only when the server did not refuse it', () => {
+    expect([0, 408, 429, 500, 502, 503].every(saveMayRetry)).toBe(true);
+    expect([400, 401, 403, 404, 409, 413].some(saveMayRetry)).toBe(false);
+  });
+  it('waits longer each time, but never long', () => {
+    expect([0, 1, 2, 3, 4, 50].map(retryDelay)).toEqual([2000, 4000, 8000, 16000, 20000, 20000]);
   });
 });

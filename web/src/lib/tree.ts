@@ -113,3 +113,31 @@ export function dropZone(top: number, height: number, y: number): 'before' | 'af
   const rel = height > 0 ? (y - top) / height : 0.5;
   return rel < 1 / 3 ? 'before' : rel > 2 / 3 ? 'after' : 'inside';
 }
+
+export interface TrashRow<T> {
+  item: T;
+  /** Documents below it that went to the trash with it and come back with it. */
+  below: number;
+}
+/**
+ * What the trash shows, newest first: one row per deletion. The server gives everything deleted
+ * together the same `deleted_at` and restores it together, so only the top of each group is a row.
+ */
+export function trashRows<T extends TreeSource & { deleted_at: string | null }>(items: T[]): TrashRow<T>[] {
+  const gone = new Map(items.filter((i) => i.deleted_at).map((i) => [i.id, i]));
+  const withParent = (i: T): T | null => {
+    const up = i.parent_id ? gone.get(i.parent_id) : undefined;
+    return up && up.deleted_at === i.deleted_at ? up : null;
+  };
+  const below = new Map<string, number>();
+  const tops: T[] = [];
+  for (const it of gone.values()) {
+    let top = it;
+    for (let up = withParent(top), hops = 0; up && hops < gone.size; up = withParent(top), hops++) top = up;
+    if (top === it) tops.push(it);
+    else below.set(top.id, (below.get(top.id) ?? 0) + 1);
+  }
+  return tops
+    .sort((a, b) => ((a.deleted_at ?? '') < (b.deleted_at ?? '') ? 1 : -1))
+    .map((item) => ({ item, below: below.get(item.id) ?? 0 }));
+}

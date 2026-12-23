@@ -3,7 +3,8 @@ import { loginTarget, parseRoute } from './router.svelte';
 
 describe('parseRoute', () => {
   it('maps the contract routes', () => {
-    expect(parseRoute('/').name).toBe('journal');
+    expect(parseRoute('/').name).toBe('today');
+    expect(parseRoute('/today').name).toBe('today');
     expect(parseRoute('/login').name).toBe('login');
     expect(parseRoute('/journal')).toMatchObject({ name: 'journal', param: null });
     expect(parseRoute('/journal/2026-12-09')).toMatchObject({ name: 'journal', param: '2026-12-09' });
@@ -33,11 +34,11 @@ describe('loginTarget', () => {
     expect(target('next=%2Fgantt')).toBe('/gantt');
     expect(target('next=%2Fsearch%3Fq%3D%ED%9A%8C%EC%9D%98')).toBe('/search?q=회의');
   });
-  it('falls back to the journal for a missing, foreign or looping target', () => {
-    expect(target('')).toBe('/journal');
-    expect(target('next=https%3A%2F%2Fevil.example%2F')).toBe('/journal');
-    expect(target('next=%2F%2Fevil.example')).toBe('/journal');
-    expect(target('next=%2F%5Cevil.example')).toBe('/journal');
-    expect(target('next=%2Flogin%3Fnext%3D%2Fgantt')).toBe('/journal');
+  it('falls back to the first screen for a missing, foreign or looping target', () => {
+    expect(target('')).toBe('/today');
+    expect(target('next=https%3A%2F%2Fevil.example%2F')).toBe('/today');
+    expect(target('next=%2F%2Fevil.example')).toBe('/today');
+    expect(target('next=%2F%5Cevil.example')).toBe('/today');
+    expect(target('next=%2Flogin%3Fnext%3D%2Fgantt')).toBe('/today');
   });
 });

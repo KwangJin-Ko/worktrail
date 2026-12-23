@@ -180,6 +180,25 @@ export interface JournalDay {
   next_date: string | null;
 }
 
+/** An open check box in a document: its line (from 0), its nesting and its text (Markdown). */
+export interface OpenCheck {
+  line: number;
+  depth: number;
+  text: string;
+}
+export interface TodoGroup {
+  item: ItemLite;
+  open: OpenCheck[];
+  done: number;
+}
+export interface TodayData {
+  date: string;
+  overdue: ItemLite[];
+  doing: ItemLite[];
+  waiting: { planning: number; todo: number };
+  todos: TodoGroup[];
+}
+
 export interface JournalDaySummary {
   date: string;
   entry_count: number;

@@ -110,6 +110,27 @@ export function fmtTimeRange(start: string | null, end: string | null, tz: strin
   return a || b || '';
 }
 
+/** "12/22–12/31" for something that takes whole days; "12/22" for one day or without an end. */
+export function fmtDayRange(start: string | null, end: string | null, tz: string): string {
+  const day = (iso: string | null): string => {
+    if (!iso) return '';
+    const w = toWall(iso, tz);
+    return `${w.m}/${w.d}`;
+  };
+  const a = day(start);
+  const b = day(end);
+  return a && b && a !== b ? `${a}–${b}` : a || b;
+}
+
+/** Calendar days from now to an instant in the zone: 0 = today, negative = past. */
+export function daysUntil(iso: string, now: number, tz: string): number {
+  const day = (t: string | number): number => {
+    const w = toWall(t, tz);
+    return Date.UTC(w.y, w.m - 1, w.d) / 86_400_000;
+  };
+  return day(iso) - day(now);
+}
+
 /** "1시간 25분", "40분", "0분" (English: "1h 25m", "40m", "0m") */
 export function fmtMinutes(min: number | null | undefined): string {
   const n = Math.max(0, Math.round(min ?? 0));

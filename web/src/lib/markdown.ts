@@ -146,6 +146,8 @@ function ensureHooks(): void {
       if (href !== null && !SAFE_HREF.test(href.trim())) {
         // javascript:, data:, vbscript:, file: and anything else unexpected loses its target.
         node.removeAttribute('href');
+        // A path is worth reading (which file?); a scheme such as javascript: is not.
+        if (!/^[a-z][a-z0-9+.-]+:/i.test(href.trim())) node.setAttribute('title', href.trim());
       } else if (href !== null && EXTERNAL.test(href.trim())) {
         node.setAttribute('target', '_blank');
         node.setAttribute('rel', 'noopener noreferrer');

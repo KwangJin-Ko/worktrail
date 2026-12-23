@@ -5,7 +5,7 @@ use crate::db::Db;
 use crate::error::ApiError;
 use crate::{
     app_updates, auth, board, capture_policy, files, hook_ingest, ingest, items, journal_timeline_gantt, links_tags, mcp_http, projects, search,
-    session_narrative, static_files, transcript_import,
+    session_narrative, static_files, today, transcript_import,
 };
 use axum::Router;
 use axum::body::{Body, Bytes};
@@ -157,6 +157,8 @@ pub fn build_app(state: AppState) -> Router {
         .route("/timeline", get(journal_timeline_gantt::timeline))
         .route("/gantt", get(journal_timeline_gantt::gantt))
         .route("/board", get(board::board))
+        .route("/today", get(today::today))
+        .route("/items/{id}/check", post(today::check))
         .route("/search", get(search::search))
         .route("/ingest/claude-code/sessions/{session_id}/events", post(ingest::ingest))
         .route(
@@ -265,6 +267,7 @@ pub async fn serve(state: AppState) -> std::io::Result<()> {
         state.cfg.data_dir.display(),
         ui
     );
+    tokio::spawn(crate::backup::run(state.db.clone(), state.cfg.clone()));
     axum::serve(listener, build_app(state))
         .with_graceful_shutdown(shutdown_signal())
         .await?;
