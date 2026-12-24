@@ -55,6 +55,11 @@ export function applyTheme(): void {
   const root = document.documentElement;
   if (theme.choice === 'system') delete root.dataset.theme;
   else root.dataset.theme = theme.choice;
+  // The status bar of a phone takes the colour of the theme chosen here, not of the system's.
+  for (const meta of document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')) {
+    const dark = theme.choice === 'system' ? meta.media.includes('dark') : theme.choice === 'dark';
+    meta.content = dark ? '#16181a' : '#f4f3ef';
+  }
 }
 
 export function setTheme(choice: ThemeChoice): void {

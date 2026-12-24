@@ -3,7 +3,7 @@
   // The shared properties panel: one component for every item kind (design section 9).
   // Each control saves on commit with If-Match; a conflict reloads the server's version.
   // Text and time controls commit when the owner leaves them (or presses Enter), so one edit is one PATCH.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, untrack, type Snippet } from 'svelte';
   import { ApiError, api, errorText } from '../lib/api';
   import type { GanttTask, Item, ItemDetail, ItemInput, ItemLite, Kind, Link } from '../lib/types';
   import { ENTRY_STATUS_LABEL, KIND_LABEL, SOURCE_LABEL, TASK_STATUS_LABEL, VIEW_OF, itemHref, originOf } from '../lib/labels';
@@ -27,6 +27,8 @@
     ganttTask = null,
     focusTitle = false,
     docked = false,
+    brief = false,
+    place,
   }: {
     itemId: string;
     onclose: () => void;
@@ -40,6 +42,10 @@
     focusTitle?: boolean;
     /** Part of the page beside the content (always there) instead of a sheet over it. */
     docked?: boolean;
+    /** Leaves out what the page already offers in its head (title, state, tags, history). */
+    brief?: boolean;
+    /** Fields only the page knows, shown first (a document's number and parent on a phone). */
+    place?: Snippet;
   } = $props();
 
   let detail = $state<ItemDetail | null>(null);
@@ -418,7 +424,7 @@
     <div class="form">
       {#if fieldError}<p class="alert" role="alert">{fieldError}</p>{/if}
 
-      {#if item.kind !== 'day'}
+      {#if item.kind !== 'day' && !brief}
         <label class="field">
           <span class="label">{tr('제목')}</span>
           <input
@@ -433,6 +439,8 @@
           />
         </label>
       {/if}
+
+      {@render place?.()}
 
       {#if item.kind === 'entry'}
         {@const origin = originOf(item)}
@@ -527,7 +535,7 @@
         </div>
       {/if}
 
-      {#if item.kind !== 'task'}
+      {#if item.kind !== 'task' && !brief}
         <!-- A task's 상태 above is this same value. -->
         <div class="field">
           <span class="label">{tr('진행 상태')} <span class="faint">{tr('(보드 · 태그와 별개)')}</span></span>
@@ -561,10 +569,12 @@
         </datalist>
       </label>
 
-      <div class="field">
-        <label class="label" for="prop-tags">{tr('태그')}</label>
-        <TagInput id="prop-tags" value={item.tags} onchange={(tags) => patch({ tags })} />
-      </div>
+      {#if !brief}
+        <div class="field">
+          <label class="label" for="prop-tags">{tr('태그')}</label>
+          <TagInput id="prop-tags" value={item.tags} onchange={(tags) => patch({ tags })} />
+        </div>
+      {/if}
 
       {#if item.kind === 'entry'}
         <label class="field">
@@ -677,7 +687,7 @@
         {#if item.kind !== 'day' && router.route.name !== VIEW_OF[item.kind].route}
           <a class="btn" href={itemHref(item)}><Icon name="open" size={13} />{OPEN_IN[item.kind]}</a>
         {/if}
-        <button class="btn" onclick={() => (showRevisions = true)}><Icon name="history" size={13} />{tr('이력')}</button>
+        {#if !brief}<button class="btn" onclick={() => (showRevisions = true)}><Icon name="history" size={13} />{tr('이력')}</button>{/if}
         <span class="spacer"></span>
         {#if confirmDelete}
           <span class="muted small">{tr('삭제할까요?')}</span>
@@ -714,24 +724,20 @@
     display: flex;
     flex-direction: column;
     width: min(var(--panel-w), 100vw);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
     border-left: 1px solid var(--border-strong);
     background: var(--surface);
     box-shadow: var(--shadow);
   }
   .panel.docked {
     position: static;
+    padding: 0;
     z-index: auto;
-    width: 320px;
+    width: 300px;
     min-width: 0;
     min-height: 0;
     box-shadow: none;
     border-left-color: var(--border);
-  }
-  @media (max-width: 900px) {
-    /* No room beside the text on a narrow window. */
-    .panel.docked {
-      display: none;
-    }
   }
   header {
     display: flex;

@@ -295,8 +295,6 @@
                             <span class="marks">
                               {#if s.has_narrative}
                                 <span class="badge edited" title={tr('세션에서 정리한 글이 있습니다')}>{tr('정리 글')}</span>
-                              {:else}
-                                <span class="badge" title={tr('정리한 글 없이 기록된 사실만 있습니다')}>{tr('서술 없음')}</span>
                               {/if}
                               {#if s.origin !== 'live'}
                                 <span class="badge" title={tr('지난 세션 기록 파일에서 가져왔습니다')}>{s.origin === 'import' ? tr('가져옴') : tr('일부 가져옴')}</span>

@@ -4,7 +4,7 @@
   import { ApiError, api } from '../lib/api';
   import type { Item, JournalDay, JournalDaySummary } from '../lib/types';
   import {
-    addDays, fmtDateLong, fmtMinutes, fromWall, isDateStr, journalDateOf, monthRange, parseDateStr, toIsoUtc,
+    fmtDateLong, fmtMinutes, fromWall, isDateStr, journalDateOf, monthRange, parseDateStr, toIsoUtc,
   } from '../lib/time';
   import { isKorean, tr } from '../lib/i18n';
   import { navigate, router } from '../lib/router.svelte';
@@ -142,6 +142,15 @@
     if (d) navigate(d === today ? '/journal' : `/journal/${d}`);
   }
 
+  let dateEl: HTMLInputElement | undefined = $state();
+  function pickDate(): void {
+    try {
+      dateEl?.showPicker();
+    } catch {
+      dateEl?.focus();
+    }
+  }
+
   function updateEntry(item: Item): void {
     if (!data) return;
     if (item.kind === 'day') {
@@ -260,22 +269,27 @@
     <button class="btn icon" onclick={() => go(data?.prev_date ?? null)} disabled={!data?.prev_date} aria-label={tr('기록이 있는 이전 날')} title={tr('기록이 있는 이전 날 (←)')}>
       <Icon name="left" />
     </button>
-    <h1 class="view-title date">{fmtDateLong(date)}</h1>
+    <div class="datebox">
+      <h1 class="view-title">
+        <button class="date" onclick={pickDate} title={tr('날짜 고르기')}>{fmtDateLong(date)}<Icon name="down" size={11} /></button>
+      </h1>
+      <!-- Only its calendar is used: the button above opens it. -->
+      <input
+        class="datepick"
+        type="date"
+        value={date}
+        bind:this={dateEl}
+        tabindex="-1"
+        aria-hidden="true"
+        onchange={(e) => {
+          if (isDateStr(e.currentTarget.value)) go(e.currentTarget.value);
+        }}
+      />
+    </div>
     <button class="btn icon" onclick={() => go(data?.next_date ?? null)} disabled={!data?.next_date} aria-label={tr('기록이 있는 다음 날')} title={tr('기록이 있는 다음 날 (→)')}>
       <Icon name="right" />
     </button>
     <button class="btn" onclick={() => go(today)} disabled={date === today} title={tr('오늘 (T)')}>{tr('오늘')}</button>
-    <input
-      class="input datepick"
-      type="date"
-      value={date}
-      aria-label={tr('날짜 고르기')}
-      onchange={(e) => {
-        if (isDateStr(e.currentTarget.value)) go(e.currentTarget.value);
-      }}
-    />
-    <button class="btn ghost small" onclick={() => go(addDays(date, -1))} title={tr('하루 전')}>{tr('−1일')}</button>
-    <button class="btn ghost small" onclick={() => go(addDays(date, 1))} title={tr('하루 뒤')}>{tr('+1일')}</button>
     <span class="spacer"></span>
     <button class="btn primary" onclick={createEntry} disabled={newEntry !== null || !data} title={tr('직접 쓰는 칸 추가 (N). 저장할 때 만들어집니다.')}>
       <Icon name="plus" size={14} />{WRITE_LABEL}
@@ -438,12 +452,36 @@
 {/if}
 
 <style>
-  .date {
-    min-width: 172px;
-    text-align: center;
+  .datebox {
+    position: relative;
   }
+  .date {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 190px;
+    height: 30px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    letter-spacing: inherit;
+    cursor: pointer;
+  }
+  .date:hover {
+    background: var(--surface-2);
+  }
+  /* Behind the button, so that the calendar opens under it. */
   .datepick {
-    width: 138px;
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    opacity: 0;
+    pointer-events: none;
   }
   .column {
     max-width: 1080px;

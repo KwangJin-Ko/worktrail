@@ -94,6 +94,7 @@ const en: Record<string, string> = {
   '되돌리기': 'Undo',
   '되돌리지 못했습니다.': 'Could not undo.',
   '삭제하지 못했습니다.': 'Could not delete.',
+  '프로젝트, 만든 때, 삭제': 'Project, dates, delete',
   '문서 목록': 'Document list',
   '새 문서': 'New document',
   '문서 목록을 불러오지 못했습니다': 'Could not load the documents',

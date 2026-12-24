@@ -277,6 +277,7 @@
           {#if entry.project}<ProjectChip name={entry.project} nested />{/if}
           {#if codeOf(entry)}<span class="code">{codeOf(entry)}</span>{/if}
           <span class="title"><TitleText text={entry.title || tr('(제목 없음)')} /></span>
+          <!-- Only what sets this card apart; what holds for nearly every card is in the opened one. -->
           <span class="badges">
             {#if entry.work_state}
               <span class={`wstate s-${entry.work_state}`} title={tr('진행 상태 (보드)')}>{WORK_STATE_LABEL[entry.work_state]}</span>
@@ -289,18 +290,9 @@
             {#if entry.pending_md}<span class="badge warn" title={tr('직접 고친 뒤에 기록된 새 활동이 따로 보관되어 있습니다')}>{tr('새 활동')}</span>{/if}
             {#if liveState === 'live'}
               <span class="badge warn" title={tr('세션이 아직 끝나지 않았습니다')}>{tr('세션 진행 중')}</span>
-            {:else if liveState === 'stale'}
-              <span class="badge" title={tr('세션 종료가 기록되지 않았습니다 (마지막 활동 이후 30분 이상 지남)')}>{tr('종료 기록 없음')}</span>
             {/if}
-            {#if facts && !facts.has_narrative}
-              <span class="badge" title={tr('세션이 서술을 남기지 않아 마지막 답변으로 본문을 만들었습니다')}>{tr('서술 없음')}</span>
-            {/if}
-            {#if testState}
-              <span class={`badge ${testState === 'passed' ? 'ok' : testState === 'failed' ? 'fail' : 'unknown'}`} title={tr('마지막 테스트 실행 (도구 출력 기준)')}>
-                {testState === 'passed' ? tr('테스트 통과') : testState === 'failed' ? tr('테스트 실패') : tr('테스트 알 수 없음')}
-              </span>
-            {/if}
-            <span class={`badge ${origin.cls}`} title={origin.title}>{origin.label}</span>
+            {#if testState === 'failed'}<span class="badge fail" title={tr('마지막 테스트 실행 (도구 출력 기준)')}>{tr('테스트 실패')}</span>{/if}
+            {#if origin.cls !== 'auto'}<span class={`badge ${origin.cls}`} title={origin.title}>{origin.label}</span>{/if}
           </span>
         </button>
       </h3>
@@ -323,6 +315,16 @@
       {#if !editing}
         <div class="meta">
           {#if minutes !== null}<span class="muted">{facts ? tr('활동 {time}', { time: fmtMinutes(minutes) }) : fmtMinutes(minutes)}</span>{/if}
+          {#if origin.cls === 'auto'}<span class="faint" title={origin.title}>{origin.label}</span>{/if}
+          {#if facts && !facts.has_narrative}
+            <span class="faint" title={tr('세션이 서술을 남기지 않아 마지막 답변으로 본문을 만들었습니다')}>{tr('서술 없음')}</span>
+          {/if}
+          {#if liveState === 'stale'}
+            <span class="faint" title={tr('세션 종료가 기록되지 않았습니다 (마지막 활동 이후 30분 이상 지남)')}>{tr('종료 기록 없음')}</span>
+          {/if}
+          {#if testState === 'passed' || testState === 'unknown'}
+            <span class="faint" title={tr('마지막 테스트 실행 (도구 출력 기준)')}>{testState === 'passed' ? tr('테스트 통과') : tr('테스트 알 수 없음')}</span>
+          {/if}
           {#each entry.tags as t (t)}<span class="chip tag">{t}</span>{/each}
           <span class="spacer"></span>
           <WorkStateControl value={entry.work_state} onchange={setWorkState} disabled={stateSaving} />
@@ -443,9 +445,10 @@
   .to-board:focus-visible {
     opacity: 1;
   }
+  /* Without a pointer it would lie over the text for good: there it is in the opened card. */
   @media (hover: none) {
     .to-board {
-      opacity: 1;
+      display: none;
     }
   }
   .badges .wstate {
@@ -554,7 +557,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
+    gap: 6px 10px;
     padding: 2px 10px 0 30px;
     font-size: 12.5px;
   }

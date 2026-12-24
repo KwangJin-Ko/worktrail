@@ -29,7 +29,7 @@
   .toasts {
     position: fixed;
     left: 50%;
-    bottom: 20px;
+    bottom: calc(20px + env(safe-area-inset-bottom));
     z-index: 60;
     display: grid;
     gap: 6px;

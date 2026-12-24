@@ -273,6 +273,11 @@ scripts/build-windows-app.sh --publish "what changed"   # cross-builds on Linux,
 - The first start asks for the server address. Building with `WORKTRAIL_APP_SERVER` set makes that address the default.
 - `F11` switches full screen on and off.
 
+### On an iPhone's home screen
+
+Open the server's address in Safari on the iPhone and choose **Share → Add to Home Screen**: it gets its own icon and opens
+without the address bar. It does not share Safari's login, so log in once there. Server updates need no reinstall.
+
 ## 6. Backup and maintenance commands
 
 - All data is inside `WORKTRAIL_DATA_DIR`: `workspace.db` (documents and records), `files/` (attachments), `app/` (Windows app), `app-signing.key` (key that signs app updates).

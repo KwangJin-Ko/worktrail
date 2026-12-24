@@ -4,6 +4,7 @@
   import { APP_NAME } from '../lib/brand';
   // 문서: page tree + the body edited in its rendered form (EditorPane), with debounced autosave (If-Match).
   import { untrack } from 'svelte';
+  import { MediaQuery } from 'svelte/reactivity';
   import { ApiError, api, errorText } from '../lib/api';
   import type { Item, ItemLite } from '../lib/types';
   import { fmtTime, fromWall, toIsoUtc, toWall, wallDateStr } from '../lib/time';
@@ -28,6 +29,7 @@
   import TagInput from '../components/TagInput.svelte';
 
   const SAVE_DELAY_MS = 900;
+  const PROPS_KEY = 'worktrail.pages.props';
   const EXPANDED_KEY = 'worktrail.pages.expanded';
   const STASH_PREFIX = 'worktrail.pages.draft.';
   const norm = (s: string) => s.normalize('NFC');
@@ -44,6 +46,33 @@
   let dropWhere = $state<'before' | 'after' | 'inside'>('inside');
   let showHistory = $state(false);
   let showTrash = $state(false);
+  // The properties are closed until asked for, so the text has the room. On a wide window they
+  // stand beside it and stay as they were left; on a narrower one they lie over it.
+  const wide = new MediaQuery('min-width: 1201px', true);
+  /** One pane at a time: the list, or the document. */
+  const phone = new MediaQuery('max-width: 760px', false);
+  let propsBeside = $state(readPropsBeside());
+  let propsOver = $state(false);
+  const propsOpen = $derived(wide.current ? propsBeside : propsOver);
+  function readPropsBeside(): boolean {
+    try {
+      return localStorage.getItem(PROPS_KEY) === '1';
+    } catch {
+      return false;
+    }
+  }
+  function toggleProps(): void {
+    if (!wide.current) {
+      propsOver = !propsOver;
+      return;
+    }
+    propsBeside = !propsBeside;
+    try {
+      localStorage.setItem(PROPS_KEY, propsBeside ? '1' : '0');
+    } catch {
+      /* storage unavailable */
+    }
+  }
   let creating = $state(false);
   let focusTitleFor = $state<string | null>(null);
 
@@ -231,9 +260,14 @@
     };
   });
 
-  // The documents tab opens on the first document of the tree.
   $effect(() => {
-    if (!pages || currentId || wantedTitle || pages.length === 0) return;
+    void currentId;
+    propsOver = false;
+  });
+
+  // The documents tab opens on the first document of the tree (on a phone, on the list).
+  $effect(() => {
+    if (phone.current || !pages || currentId || wantedTitle || pages.length === 0) return;
     const first = rows[0]?.item;
     if (first) navigate(`/pages/${encodeURIComponent(first.id)}`, { replace: true });
   });
@@ -930,7 +964,60 @@
 
 <svelte:window {onkeydown} {onbeforeunload} {ononline} />
 
-<div class="pages">
+{#snippet periodField(doc: ItemLite)}
+  <span class="period" title={tr('이 문서가 다루는 일의 기간')}>
+    <span class="label">{tr('기간')}</span>
+    <input class="input" type="date" value={dateOfIso(doc.start_at)} max={dateOfIso(doc.end_at) || undefined} onchange={(e) => setPeriod('start_at', e.currentTarget.value)} aria-label={tr('시작일')} />
+    <span class="faint">~</span>
+    <input class="input" type="date" value={dateOfIso(doc.end_at)} min={dateOfIso(doc.start_at) || undefined} onchange={(e) => setPeriod('end_at', e.currentTarget.value)} aria-label={tr('종료일')} />
+  </span>
+{/snippet}
+<!-- Number, parent and period: in the head, on a phone in the properties. -->
+{#snippet placeFields(doc: ItemLite)}
+    {#if doc.parent_id === null}
+      <label class="docno" title={tr('문서 번호의 머리글입니다. 하위 문서는 여기에 -1, -1-2 처럼 이어서 번호가 붙습니다.')}>
+        <span class="label">{tr('번호')}</span>
+        <input
+          class="input"
+          value={codeOf(doc)}
+          placeholder={tr('예: TRIP')}
+          maxlength="24"
+          onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          onchange={(e) => setDocCode(e.currentTarget.value)}
+          aria-label={tr('문서 번호 머리글')}
+        />
+      </label>
+    {:else}
+      {@const up = parentCodeOf(doc)}
+      {@const own = ownCodePart(codeOf(doc), up)}
+      <label class="docno" title={tr('상위 문서 번호 뒤에 이어지는 부분입니다. 비워 두면 숫자가 자동으로 붙고, 글자를 적으면 그 글자가 붙습니다.')}>
+        <span class="label">{tr('번호')}</span>
+        {#if up}<span class="code docno-fixed">{up}-</span>{/if}
+        {#key `${doc.id}:${codeOf(doc)}`}
+          <input
+            class="input"
+            value={codeTagOf(doc)}
+            placeholder={codeTagOf(doc) ? '' : own || tr('예: 설계')}
+            maxlength="24"
+            onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+            onchange={(e) => setDocTag(e.currentTarget.value)}
+            aria-label={tr('이 문서의 번호 (비우면 자동 숫자)')}
+          />
+        {/key}
+      </label>
+    {/if}
+    <label class="parent">
+      <span class="label">{tr('상위 문서')}</span>
+      <select class="select" value={doc.parent_id ?? ''} onchange={(e) => movePage(doc.id, e.currentTarget.value || null)}>
+        <option value="">{tr('없음 (최상위)')}</option>
+        {#each parentOptions as n (n.item.id)}
+          <option value={n.item.id}>{'  '.repeat(n.depth)}{n.item.title || tr('제목 없는 문서')}</option>
+        {/each}
+      </select>
+    </label>
+{/snippet}
+
+<div class="pages" class:reading={!!(currentId || wantedTitle)}>
   <aside class="tree" aria-label={tr('문서 목록')}>
     <div class="tree-head">
       <strong>{isKorean ? '문서' : 'Documents'}</strong>
@@ -1045,6 +1132,7 @@
       <header class="doc-head">
         <!-- A text box cannot hold a picture: while it is not being typed in, a title with an
              icon is drawn over it. -->
+        {#if phone.current}<a class="back" href="/pages"><Icon name="left" size={12} />{tr('문서 목록')}</a>{/if}
         <div class="title-box" class:drawn={titleDrawn}>
           <input
             class="title"
@@ -1062,47 +1150,7 @@
           {#if titleDrawn}<div class="title title-drawn" aria-hidden="true"><TitleText text={draftTitle} /></div>{/if}
         </div>
         <div class="doc-meta">
-          {#if current.parent_id === null}
-            <label class="docno" title={tr('문서 번호의 머리글입니다. 하위 문서는 여기에 -1, -1-2 처럼 이어서 번호가 붙습니다.')}>
-              <span class="label">{tr('번호')}</span>
-              <input
-                class="input"
-                value={codeOf(current)}
-                placeholder={tr('예: TRIP')}
-                maxlength="24"
-                onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                onchange={(e) => setDocCode(e.currentTarget.value)}
-                aria-label={tr('문서 번호 머리글')}
-              />
-            </label>
-          {:else}
-            {@const up = parentCodeOf(current)}
-            {@const own = ownCodePart(codeOf(current), up)}
-            <label class="docno" title={tr('상위 문서 번호 뒤에 이어지는 부분입니다. 비워 두면 숫자가 자동으로 붙고, 글자를 적으면 그 글자가 붙습니다.')}>
-              <span class="label">{tr('번호')}</span>
-              {#if up}<span class="code docno-fixed">{up}-</span>{/if}
-              {#key `${current.id}:${codeOf(current)}`}
-                <input
-                  class="input"
-                  value={codeTagOf(current)}
-                  placeholder={codeTagOf(current) ? '' : own || tr('예: 설계')}
-                  maxlength="24"
-                  onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                  onchange={(e) => setDocTag(e.currentTarget.value)}
-                  aria-label={tr('이 문서의 번호 (비우면 자동 숫자)')}
-                />
-              {/key}
-            </label>
-          {/if}
-          <label class="parent">
-            <span class="label">{tr('상위 문서')}</span>
-            <select class="select" value={current.parent_id ?? ''} onchange={(e) => movePage(current.id, e.currentTarget.value || null)}>
-              <option value="">{tr('없음 (최상위)')}</option>
-              {#each parentOptions as n (n.item.id)}
-                <option value={n.item.id}>{'  '.repeat(n.depth)}{n.item.title || tr('제목 없는 문서')}</option>
-              {/each}
-            </select>
-          </label>
+          {#if !phone.current}{@render placeFields(current)}{/if}
           <WorkStateControl
             value={current.work_state}
             onchange={async (work_state) => {
@@ -1114,12 +1162,7 @@
               }
             }}
           />
-          <span class="period" title={tr('이 문서가 다루는 일의 기간')}>
-            <span class="label">{tr('기간')}</span>
-            <input class="input" type="date" value={dateOfIso(current.start_at)} max={dateOfIso(current.end_at) || undefined} onchange={(e) => setPeriod('start_at', e.currentTarget.value)} aria-label={tr('시작일')} />
-            <span class="faint">~</span>
-            <input class="input" type="date" value={dateOfIso(current.end_at)} min={dateOfIso(current.start_at) || undefined} onchange={(e) => setPeriod('end_at', e.currentTarget.value)} aria-label={tr('종료일')} />
-          </span>
+          {#if !phone.current}{@render periodField(current)}{/if}
           <div class="tags">
             <TagInput
               compact
@@ -1149,7 +1192,8 @@
               <Icon name="check" size={12} />{savedAt ? tr('저장됨 {time}', { time: fmtTime(savedAt, tz()) }) : tr('저장됨')}
             {/if}
           </span>
-          <button class="btn ghost small" onclick={() => (showHistory = true)} title={tr('수정 이력과 복원')}><Icon name="history" size={13} />{tr('이력')}</button>
+          <button class="btn ghost small history" onclick={() => (showHistory = true)} title={tr('수정 이력과 복원')}><Icon name="history" size={13} />{tr('이력')}</button>
+          <button class="btn ghost small" class:on={propsOpen} aria-expanded={propsOpen} onclick={toggleProps} title={phone.current ? undefined : tr('프로젝트, 만든 때, 삭제')}><Icon name="props" size={13} />{tr('속성')}</button>
         </div>
         {#if recovered}
           <div class="conflict recovered" role="alert">
@@ -1212,12 +1256,16 @@
       </StateBox>
     {/if}
   </section>
-  {#if current}
+  {#if current && propsOpen}
+    {@const doc = current}
+    {#snippet place()}{@render placeFields(doc)}{@render periodField(doc)}{/snippet}
     {#key current.id}
   <PropertiesPanel
-    docked
+    docked={wide.current}
+    brief={!phone.current}
+    place={phone.current ? place : undefined}
     itemId={current.id}
-    onclose={() => {}}
+    onclose={() => (propsOver = false)}
     onchange={(item) => {
       // The panel changes other fields; its history can bring back another title and body.
       if (item.id === editId && !inFlight && facing(item) === 'adopt') adopt(item);
@@ -1562,9 +1610,44 @@
   .doc :global(.state) {
     margin: 32px 24px;
   }
+  .btn.on {
+    background: var(--accent-soft);
+    color: var(--accent-soft-text);
+  }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 8px 4px 0;
+    color: var(--text-2);
+    font-size: 13px;
+    text-decoration: none;
+  }
+  @media (max-width: 1200px) {
+    .pages {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+  }
+  /* A phone shows the list or the document, never both. */
   @media (max-width: 760px) {
     .pages {
-      grid-template-columns: 180px minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .pages.reading .tree,
+    .pages:not(.reading) .doc {
+      display: none;
+    }
+    .doc-head {
+      padding: 8px 12px 6px;
+    }
+    /* Tags and history are in the properties there; nothing can be dragged. */
+    .tree-hint,
+    .doc-meta .tags,
+    .doc-meta .history {
+      display: none;
+    }
+    .node {
+      min-height: 38px;
     }
   }
 </style>

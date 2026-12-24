@@ -169,7 +169,6 @@ const en: Record<string, string> = {
   '이 프로젝트에서 기록된 세션이 없습니다.': 'No sessions recorded in this project.',
   '세션에서 정리한 글이 있습니다': 'The session left a written summary',
   '정리 글': 'Write-up',
-  '정리한 글 없이 기록된 사실만 있습니다': 'Only recorded facts, no written summary',
   '서술 없음': 'No write-up',
   '지난 세션 기록 파일에서 가져왔습니다': 'Imported from a past session\'s record file',
   '가져옴': 'Imported',

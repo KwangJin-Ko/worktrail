@@ -141,10 +141,22 @@ body {
   overflow-wrap: anywhere;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
+/* On a phone the page reaches under the notch and the home bar: keep clear of them. */
 #app {
   height: 100%;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* Opened from the home screen it is an app: pulling at an edge must not move the whole page. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 h1,
@@ -845,7 +857,7 @@ kbd {
 /* ---- dialogs ---- */
 dialog.dialog {
   width: min(880px, calc(100vw - 32px));
-  max-height: calc(100vh - 64px);
+  max-height: calc(100vh - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   padding: 0;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);

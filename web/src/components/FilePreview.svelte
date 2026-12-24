@@ -75,7 +75,7 @@
       <h2 title={file.name}>{file.name}</h2>
       <span class="spacer"></span>
       <a class="btn small" href={`${file.url}?download=1`} download={file.name}><Icon name="down" size={12} />{tr('내려받기')}</a>
-      <a class="btn ghost small" href={file.url} target="_blank" rel="noopener">{tr('새 탭')}</a>
+      <a class="btn ghost small newtab" href={file.url} target="_blank" rel="noopener">{tr('새 탭')}</a>
       <button class="btn ghost icon" onclick={() => dialog?.close()} aria-label={tr('닫기')}><Icon name="close" /></button>
     </div>
     <div class="body" class:fill={file.kind === 'pdf' || (file.kind === 'office' && docUrl)}>
@@ -102,6 +102,12 @@
 {/if}
 
 <style>
+  /* An app on the home screen has no tabs, and no way back from one. */
+  @media (display-mode: standalone) {
+    .newtab {
+      display: none;
+    }
+  }
   dialog.preview {
     width: min(1100px, calc(100vw - 32px));
     max-width: none;

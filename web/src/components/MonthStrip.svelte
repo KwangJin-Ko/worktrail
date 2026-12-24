@@ -37,6 +37,16 @@
     const p = parseDateStr(date)!;
     return fmtYearMonth(p.y, p.m);
   });
+  // On a narrow screen the row scrolls: bring the chosen day to the middle.
+  let row: HTMLElement | undefined = $state();
+  $effect(() => {
+    void date;
+    const day = row?.querySelector<HTMLElement>('a.selected');
+    if (!row || !day) return;
+    const r = row.getBoundingClientRect();
+    const d = day.getBoundingClientRect();
+    row.scrollLeft += d.left + d.width / 2 - (r.left + r.width / 2);
+  });
   const totalMinutes = $derived(days.reduce((s, d) => s + d.active_minutes, 0));
 </script>
 
@@ -51,7 +61,7 @@
     </button>
     <span class="faint sum">{loading ? '…' : tr('기록 {n}일 · {time}', { n: days.length, time: fmtMinutes(totalMinutes) })}</span>
   </div>
-  <ol>
+  <ol bind:this={row}>
     {#each month.days as d (d)}
       {@const info = byDate.get(d)}
       {@const wd = weekdayOf(d)}
@@ -164,5 +174,13 @@
     border-color: var(--accent);
     background: var(--accent-soft);
     color: var(--accent-soft-text);
+  }
+  @media (max-width: 760px) {
+    .strip {
+      padding: 6px 12px 8px;
+    }
+    ol {
+      grid-auto-columns: minmax(34px, 1fr);
+    }
   }
 </style>
